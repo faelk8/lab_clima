@@ -1,5 +1,45 @@
 # Runbook de ingestão batch
 
+## Preparar o ambiente Docker
+
+Este repositório não mantém um serviço Compose em segundo plano: o serviço `climatewatch` tem comando padrão de ajuda da CLI e termina. Na raiz do projeto, confira as dependências de desenvolvimento, a configuração e o startup one-shot da imagem:
+
+```bash
+make setup
+docker compose config --quiet
+docker compose up --build
+```
+
+O último comando constrói e inicia o contêiner, mostra a ajuda e sai com código zero; não coleta dados nem publica porta. Para o SDP, use os alvos explícitos abaixo. UID/GID padrão do contêiner são `1000:1000`; em Linux com outros IDs, copie `.env.example` para `.env`, ajuste `CLIMATEWATCH_UID`/`CLIMATEWATCH_GID` e reconstrua a imagem. A configuração e `spark-pipeline.yml` são mounts de leitura; `data/` é persistente no host e gravável pelo contêiner.
+
+## Checagens locais
+
+Os grupos podem ser executados isoladamente:
+
+```bash
+make lint
+make type
+make test-unit
+make test-contracts
+make test-integration
+make test-e2e
+make coverage
+```
+
+`make test-integration` deixa em skip os testes opt-in de API e operações SDP com warehouse. `make test-e2e` constrói a imagem, usa fixture sintética num volume Docker isolado e remove esse volume ao finalizar. Veja [evidência F5-02](evidence-f5-02.md) para os resultados e os cinco opt-ins não executados.
+
+## Encerramento e persistência
+
+O dashboard iniciado pelo host encerra com `Ctrl+C`. Contêineres criados com `docker compose run --rm` são removidos ao terminar. Depois de `docker compose up`, encerre os recursos Compose do projeto com:
+
+```bash
+docker compose down
+```
+
+O comando não remove os bind mounts `data/raw`, `data/state` ou `data/warehouse`, nem imagens construídas. O Compose deste laboratório não declara volumes nomeados. Evite `docker compose down --volumes` e `docker volume prune` para limpeza de rotina; não são necessários para encerrar o serviço e podem remover dados de outros estudos.
+
+Antes de apagar ou mover diretórios de `data/`, faça backup e confira manifestos, raw e tabelas persistidas. Os comandos de limpeza destrutiva não são executados pelo runbook.
+
 ## Coleta de uma janela
 
 ```bash
@@ -66,6 +106,17 @@ docker compose run --build --rm climatewatch spark-pipelines run --spec /app/spa
 ```
 
 O catálogo Hive e os dados do SDP persistem em `data/warehouse/f3` e `data/warehouse/sdp`. Preserve esses diretórios durante recuperação. O `run` relê os objetos raw com sidecar, aplica rejeições em `silver_rejected`, resolve revisões por instante de ingestão e recalcula Gold. Examine flags de qualidade antes de tentar corrigir a origem. Uma falha de schema ou de execução não deve levar à remoção dos objetos raw; corrija o dado ou transformação, valide com `dry-run` e repita `run`. O teste opt-in `CLIMATEWATCH_F3_REPLAY=1 poetry run pytest -q tests/integration/test_pipeline_replay.py` verifica replay e correção histórica.
+
+## Abrir o dashboard
+
+Depois do `run` e quando houver tabelas Gold no warehouse local, publique a porta no loopback do host ao iniciar o contêiner:
+
+```bash
+docker compose run --rm --publish 127.0.0.1:8765:8765 climatewatch \
+  python -m climatewatch.interfaces.dashboard --host 0.0.0.0 --port 8765
+```
+
+Abra <http://127.0.0.1:8765>. Esse `--publish` vale apenas para o contêiner iniciado pelo comando; o serviço Compose padrão não expõe portas. `Ctrl+C` encerra o dashboard e `--rm` remove o contêiner; o warehouse permanece no host. Como alternativa, `make dashboard` inicia o mesmo servidor pelo Poetry do host.
 
 ## Usuário e contexto do Docker local
 
