@@ -53,6 +53,19 @@ def test_offline_pipeline_to_dashboard_and_replay(tmp_path: Path) -> None:
     image = image_file.read_text().strip()
     volume = f"climatewatch-f4-06-{uuid4().hex}"
     _docker("volume", "create", volume)
+    uid = _docker(
+        "run", "--rm", "--network", "none", "--entrypoint", "id", image, "-u",
+    ).strip()
+    gid = _docker(
+        "run", "--rm", "--network", "none", "--entrypoint", "id", image, "-g",
+    ).strip()
+    assert int(uid) > 0, "o fluxo E2E deve executar como usuário não-root"
+    assert int(gid) > 0, "o fluxo E2E deve executar com grupo não privilegiado"
+    _docker(
+        "run", "--rm", "--network", "none", "--user", "0:0", "--mount",
+        f"type=volume,source={volume},target=/app/data,volume-nocopy",
+        image, "chown", f"{uid}:{gid}", "/app/data",
+    )
 
     def isolated(*args: str) -> str:
         return _docker(
