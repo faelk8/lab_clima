@@ -1,7 +1,12 @@
 services:
   climatewatch:
-    build: .
+    build:
+      context: .
+      args:
+        APP_UID: ${CLIMATEWATCH_UID:-1000}
+        APP_GID: ${CLIMATEWATCH_GID:-1000}
     working_dir: /app
+    user: "${CLIMATEWATCH_UID:-1000}:${CLIMATEWATCH_GID:-1000}"
     volumes:
       - ./config:/app/config:ro
       - ./data:/app/data
