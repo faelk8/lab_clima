@@ -51,6 +51,13 @@ poetry run python scripts/resume_batches.py
 
 O pipeline limita as janelas e requests, mantém cache/manifests/raw em diretórios locais ignorados pelo Git e registra cobertura no relatório configurado. Consulte `docs/runbook.md` para falhas e recuperação.
 
+Para inspecionar métricas agregadas sem acessar uma API externa:
+
+```bash
+docker compose run --build --rm climatewatch \
+  python -m climatewatch.interfaces.batch_metrics --manifest /app/data/state/batches.json
+```
+
 ## Coleta real
 
 ```bash
