@@ -85,7 +85,7 @@ class WeatherHttpClient:
                     raise WeatherSourceError(
                         "leitura da resposta incompleta",
                         response.status,
-                        bytes_read=len(exc.partial),
+                        bytes_read=_incomplete_body_size(exc),
                     ) from exc
                 if len(body) > response_limit:
                     raise WeatherSourceError(
@@ -115,6 +115,13 @@ class WeatherHttpClient:
             ) from exc
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
             raise WeatherSourceError(f"falha consultando origem climática: {exc}") from exc
+
+
+def _incomplete_body_size(error: IncompleteRead) -> int:
+    """Soma os chunks completos e os bytes parciais preservados na causa."""
+    outer_bytes = len(error.partial)
+    cause = error.__cause__
+    return outer_bytes + len(cause.partial) if isinstance(cause, IncompleteRead) else outer_bytes
 
 
 def _retry_after_seconds(value: str | None) -> float | None:

@@ -1,7 +1,8 @@
 """Testes do adapter HTTP com transporte substituído."""
 
 import json
-from http.client import IncompleteRead
+from http.client import HTTPResponse
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 
@@ -63,15 +64,21 @@ def test_failed_partial_response_reports_observed_bytes(tmp_path: Path) -> None:
 def test_truncated_response_counts_partial_read_toward_budget(tmp_path: Path) -> None:
     """Uma leitura interrompida contabiliza os bytes parciais observados."""
 
-    class TruncatedResponse(Response):
-        def read(self, size: int = -1) -> bytes:
-            raise IncompleteRead(b"hello", 10)
+    class ChunkedSocket:
+        def makefile(self, mode: str) -> BytesIO:
+            return BytesIO(
+                b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+                b"3\r\nhel\r\n4\r\nlo"
+            )
+
+    response = HTTPResponse(ChunkedSocket())
+    response.begin()
 
     manifest = BatchManifest(tmp_path / "batches.json")
     policy = CachedWeatherClient(WeatherHttpClient(), tmp_path / "cache", max_total_bytes=5)
     location = Location("x", "X", 0, 0, "UTC")
     output = tmp_path / "raw"
-    with patch("urllib.request.urlopen", return_value=TruncatedResponse()) as transport:
+    with patch("urllib.request.urlopen", return_value=response) as transport:
         with pytest.raises(WeatherSourceError, match="leitura da resposta incompleta"):
             download_weather(
                 location, "2024-01-01", "2024-01-01", ["precipitation"],
