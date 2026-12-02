@@ -4,6 +4,7 @@ import json
 import urllib.error
 import urllib.parse
 import urllib.request
+from http.client import IncompleteRead
 from typing import Any
 
 
@@ -78,7 +79,14 @@ class WeatherHttpClient:
                 content_length = response.headers.get("Content-Length")
                 if content_length and int(content_length) > response_limit:
                     raise WeatherSourceError("resposta excede limite de bytes", response.status)
-                body = response.read(response_limit + 1)
+                try:
+                    body = response.read(response_limit + 1)
+                except IncompleteRead as exc:
+                    raise WeatherSourceError(
+                        "leitura da resposta incompleta",
+                        response.status,
+                        bytes_read=len(exc.partial),
+                    ) from exc
                 if len(body) > response_limit:
                     raise WeatherSourceError(
                         "resposta excede limite de bytes", response.status, body=body

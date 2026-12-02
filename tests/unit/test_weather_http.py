@@ -1,6 +1,7 @@
 """Testes do adapter HTTP com transporte substituído."""
 
 import json
+from http.client import IncompleteRead
 from pathlib import Path
 from unittest.mock import patch
 
@@ -56,6 +57,35 @@ def test_failed_partial_response_reports_observed_bytes(tmp_path: Path) -> None:
             )
     report = summarize_batches(manifest.snapshot())
     assert report["response_bytes"]["total"] == len(b"partial response")
+    assert not output.exists()
+
+
+def test_truncated_response_counts_partial_read_toward_budget(tmp_path: Path) -> None:
+    """Uma leitura interrompida contabiliza os bytes parciais observados."""
+
+    class TruncatedResponse(Response):
+        def read(self, size: int = -1) -> bytes:
+            raise IncompleteRead(b"hello", 10)
+
+    manifest = BatchManifest(tmp_path / "batches.json")
+    policy = CachedWeatherClient(WeatherHttpClient(), tmp_path / "cache", max_total_bytes=5)
+    location = Location("x", "X", 0, 0, "UTC")
+    output = tmp_path / "raw"
+    with patch("urllib.request.urlopen", return_value=TruncatedResponse()) as transport:
+        with pytest.raises(WeatherSourceError, match="leitura da resposta incompleta"):
+            download_weather(
+                location, "2024-01-01", "2024-01-01", ["precipitation"],
+                output, policy, manifest=manifest,
+            )
+        with pytest.raises(ResponseBudgetExceeded):
+            download_weather(
+                location, "2024-01-02", "2024-01-02", ["precipitation"],
+                output, policy, manifest=manifest,
+            )
+    assert transport.call_count == 1
+    report = summarize_batches(manifest.snapshot())
+    assert report["response_bytes"]["total"] == 5
+    assert report["http_attempts"] == 1
     assert not output.exists()
 
 
