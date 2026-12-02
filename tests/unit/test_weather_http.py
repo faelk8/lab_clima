@@ -1,10 +1,15 @@
 """Testes do adapter HTTP com transporte substituído."""
 
 import json
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
 
+from climatewatch.application.batch_metrics import summarize_batches
+from climatewatch.application.download import download_weather
+from climatewatch.domain.weather import Location
+from climatewatch.infrastructure.batch_manifest import BatchManifest
 from climatewatch.infrastructure.http_policy import CachedWeatherClient, ResponseBudgetExceeded
 from climatewatch.infrastructure.weather_http import WeatherHttpClient, WeatherSourceError
 
@@ -24,6 +29,34 @@ class Response:
     def read(self, size=-1):
         body = json.dumps({"hourly": {"time": []}}).encode()
         return body if size < 0 else body[:size]
+
+
+def test_failed_partial_response_reports_observed_bytes(tmp_path: Path) -> None:
+    """Registra o tamanho lido de um status inesperado sem persistir o corpo."""
+
+    class PartialResponse(Response):
+        status = 206
+
+        def read(self, size: int = -1) -> bytes:
+            return b"partial response"
+
+    manifest = BatchManifest(tmp_path / "batches.json")
+    output = tmp_path / "raw"
+    policy = CachedWeatherClient(WeatherHttpClient(), tmp_path / "cache", max_attempts=1)
+    with patch("urllib.request.urlopen", return_value=PartialResponse()):
+        with pytest.raises(WeatherSourceError, match="HTTP 206"):
+            download_weather(
+                Location("x", "X", 0, 0, "UTC"),
+                "2024-01-01",
+                "2024-01-01",
+                ["precipitation"],
+                output,
+                policy,
+                manifest=manifest,
+            )
+    report = summarize_batches(manifest.snapshot())
+    assert report["response_bytes"]["total"] == len(b"partial response")
+    assert not output.exists()
 
 
 def test_http_builds_query_and_returns_bytes() -> None:

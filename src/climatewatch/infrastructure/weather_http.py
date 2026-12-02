@@ -16,12 +16,15 @@ class WeatherSourceError(RuntimeError):
         status_code: int | None = None,
         retry_after: float | None = None,
         body: bytes | None = None,
+        *,
+        bytes_read: int | None = None,
     ) -> None:
         """Guarda metadados de retry quando a origem os fornece."""
         super().__init__(message)
         self.status_code = status_code
         self.retry_after = retry_after
         self.body = body
+        self.bytes_read = bytes_read if bytes_read is not None else len(body) if body else 0
 
 
 class WeatherHttpClient:
@@ -81,7 +84,9 @@ class WeatherHttpClient:
                         "resposta excede limite de bytes", response.status, body=body
                     )
                 if response.status != 200:
-                    raise WeatherSourceError(f"origem retornou HTTP {response.status}")
+                    raise WeatherSourceError(
+                        f"origem retornou HTTP {response.status}", bytes_read=len(body)
+                    )
                 try:
                     payload = json.loads(body)
                 except (json.JSONDecodeError, UnicodeDecodeError) as exc:

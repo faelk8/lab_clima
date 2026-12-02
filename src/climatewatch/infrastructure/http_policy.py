@@ -136,11 +136,10 @@ class CachedWeatherClient:
                 self._write_cache(cache_path, body, metadata)
                 return body, {**metadata, "cache": "miss"}
             except (WeatherSourceError, urllib.error.URLError, TimeoutError) as exc:
-                error_body = getattr(exc, "body", None)
-                if error_body is not None:
-                    self.bytes_downloaded += len(error_body)
+                if isinstance(exc, WeatherSourceError):
+                    self.bytes_downloaded += exc.bytes_read
                     if metrics is not None:
-                        metrics.response_bytes += len(error_body)
+                        metrics.response_bytes += exc.bytes_read
                 last_error = exc
                 status = getattr(exc, "status_code", None)
                 if status is not None and status != 429 and status < 500:
