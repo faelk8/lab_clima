@@ -1,4 +1,4 @@
-.PHONY: setup lint type test-unit test-contracts test-integration test-e2e test test-all coverage sdp-dry-run sdp-run dashboard
+.PHONY: setup lint type test-unit test-contracts test-integration test-e2e test test-all coverage sdp-dry-run sdp-run dashboard docs
 
 setup:
 	poetry sync
@@ -36,3 +36,7 @@ sdp-run:
 
 dashboard:
 	poetry run climatewatch-dashboard
+
+docs:
+	python docs/check_portal.py
+	sphinx-build -E -a -W --keep-going -b html docs /tmp/climatewatch-sphinx
