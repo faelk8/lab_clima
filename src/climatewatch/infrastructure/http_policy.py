@@ -6,6 +6,10 @@ import os
 import tempfile
 import time
 import urllib.error
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
@@ -18,6 +22,21 @@ class RequestBudgetExceeded(RuntimeError):
 
 class ResponseBudgetExceeded(RuntimeError):
     """Orçamento de bytes recebidos excedido."""
+
+
+@dataclass
+class FetchMetrics:
+    """Medições de uma chamada à política, incluindo retries e falhas."""
+
+    http_attempts: int = 0
+    http_retries: int = 0
+    response_bytes: int = 0
+    observed: bool = False
+
+
+_active_fetch: ContextVar[tuple["CachedWeatherClient", FetchMetrics] | None] = ContextVar(
+    "active_fetch", default=None
+)
 
 
 class CachedWeatherClient:
@@ -59,9 +78,23 @@ class CachedWeatherClient:
         self.clock = clock
         self.sleeper = sleeper
         self.requests_made = 0
+        self.retries_made = 0
+
+    @contextmanager
+    def capture_metrics(self, metrics: FetchMetrics) -> Iterator[None]:
+        """Vincula a medição à chamada atual sem alterar os parâmetros do transporte."""
+        token = _active_fetch.set((self, metrics))
+        try:
+            yield
+        finally:
+            _active_fetch.reset(token)
 
     def fetch(self, *, bypass_cache: bool = False, **params: Any) -> tuple[bytes, dict[str, Any]]:
         """Usa cache válido; em miss, faz retry para timeout, 429 e 5xx."""
+        active = _active_fetch.get()
+        metrics = active[1] if active is not None and active[0] is self else None
+        if metrics is not None:
+            metrics.observed = True
         canonical = json.dumps(params, sort_keys=True, separators=(",", ":"))
         key = hashlib.sha256(canonical.encode()).hexdigest()
         cache_path = self.cache_dir / f"{key}.json"
@@ -82,10 +115,18 @@ class CachedWeatherClient:
             if self.requests_made >= self.max_requests:
                 raise RequestBudgetExceeded(f"limite de {self.max_requests} requests atingido")
             self.requests_made += 1
+            if metrics is not None:
+                metrics.http_attempts += 1
+            if attempt > 0:
+                self.retries_made += 1
+                if metrics is not None:
+                    metrics.http_retries += 1
             response_limit = min(self.max_response_bytes, remaining_bytes)
             try:
                 body, metadata = self.client.fetch(**params, max_response_bytes=response_limit)
                 self.bytes_downloaded += len(body)
+                if metrics is not None:
+                    metrics.response_bytes += len(body)
                 if len(body) > self.max_response_bytes:
                     raise ResponseBudgetExceeded(f"resposta excede {self.max_response_bytes} bytes")
                 if self.bytes_downloaded > self.max_total_bytes:
@@ -95,9 +136,10 @@ class CachedWeatherClient:
                 self._write_cache(cache_path, body, metadata)
                 return body, {**metadata, "cache": "miss"}
             except (WeatherSourceError, urllib.error.URLError, TimeoutError) as exc:
-                error_body = getattr(exc, "body", None)
-                if error_body is not None:
-                    self.bytes_downloaded += len(error_body)
+                if isinstance(exc, WeatherSourceError):
+                    self.bytes_downloaded += exc.bytes_read
+                    if metrics is not None:
+                        metrics.response_bytes += exc.bytes_read
                 last_error = exc
                 status = getattr(exc, "status_code", None)
                 if status is not None and status != 429 and status < 500:

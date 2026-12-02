@@ -1,10 +1,16 @@
 """Testes determinísticos de cache e retry HTTP."""
 
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Barrier
 
 import pytest
 
-from climatewatch.infrastructure.http_policy import CachedWeatherClient, RequestBudgetExceeded
+from climatewatch.infrastructure.http_policy import (
+    CachedWeatherClient,
+    FetchMetrics,
+    RequestBudgetExceeded,
+)
 from climatewatch.infrastructure.weather_http import WeatherSourceError
 
 
@@ -56,6 +62,8 @@ def test_retry_after_429_then_success(tmp_path: Path) -> None:
     policy = CachedWeatherClient(fake, tmp_path, sleeper=waits.append)
     assert policy.fetch(**params())[0] == b"ok"
     assert waits == [3.5]
+    assert policy.requests_made == 2
+    assert policy.retries_made == 1
 
 
 def test_server_error_retries_but_client_error_does_not(tmp_path: Path) -> None:
@@ -64,6 +72,7 @@ def test_server_error_retries_but_client_error_does_not(tmp_path: Path) -> None:
     policy = CachedWeatherClient(server, tmp_path, sleeper=lambda _: None)
     assert policy.fetch(**params())[0] == b"ok"
     assert server.calls == 2
+    assert policy.retries_made == 1
     client = FakeClient([WeatherSourceError("bad request", 400)])
     with pytest.raises(WeatherSourceError):
         CachedWeatherClient(client, tmp_path / "other").fetch(**params())
@@ -79,6 +88,7 @@ def test_request_budget_blocks_extra_attempts(tmp_path: Path) -> None:
     with pytest.raises(RequestBudgetExceeded):
         policy.fetch(**params())
     assert fake.calls == 1
+    assert policy.retries_made == 0
     with pytest.raises(RequestBudgetExceeded):
         policy.fetch(**params())
 
@@ -96,3 +106,28 @@ def test_response_and_execution_byte_budgets(tmp_path: Path) -> None:
     two.fetch(**params())
     with pytest.raises(ResponseBudgetExceeded, match="execução excede"):
         two.fetch(**{**params(), "start": "2024-01-02"})
+
+
+def test_shared_policy_keeps_fetch_metrics_separate(tmp_path: Path) -> None:
+    """Chamadas sobrepostas medem somente as tentativas e os bytes de cada lote."""
+    rendezvous = Barrier(2, timeout=5)
+
+    class ConcurrentClient:
+        def fetch(self, **request):
+            rendezvous.wait()
+            return request["start"].encode(), {}
+
+    policy = CachedWeatherClient(ConcurrentClient(), tmp_path)
+    first = FetchMetrics()
+    second = FetchMetrics()
+
+    def measured_fetch(metrics: FetchMetrics, start: str) -> bytes:
+        with policy.capture_metrics(metrics):
+            return policy.fetch(**{**params(), "start": start})[0]
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first_call = executor.submit(measured_fetch, first, "2024-01-01")
+        second_call = executor.submit(measured_fetch, second, "2024-01-02")
+        assert first_call.result() != second_call.result()
+    assert first == second == FetchMetrics(http_attempts=1, response_bytes=10, observed=True)
+    assert policy.requests_made == 2

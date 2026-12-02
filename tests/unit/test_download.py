@@ -7,6 +7,7 @@ import pytest
 
 from climatewatch.application.download import download_weather
 from climatewatch.domain.weather import Location
+from climatewatch.infrastructure.batch_manifest import BatchManifest
 from climatewatch.infrastructure.http_policy import CachedWeatherClient
 
 
@@ -24,11 +25,45 @@ class Client:
 def test_download_offline_persists_raw(tmp_path: Path) -> None:
     """Confere integração do caso de uso com persistência raw."""
     location = Location("x", "X", 0, 0, "UTC")
+    manifest = BatchManifest(tmp_path / "state" / "batches.json")
     result = download_weather(
-        location, "2024-01-01", "2024-01-01", ["precipitation"], tmp_path, Client()
+        location,
+        "2024-01-01",
+        "2024-01-01",
+        ["precipitation"],
+        tmp_path,
+        Client(),
+        manifest=manifest,
     )
     assert result["source"] == "open-meteo"
     assert Path(result["raw_path"]).exists()
+    state = json.loads(manifest.path.read_text())
+    metrics = next(iter(state.values()))["execution_metrics"]
+    assert metrics["http_attempts"] == 1
+    assert metrics["http_retries"] == 0
+    assert metrics["response_bytes"] == Path(result["raw_path"]).stat().st_size
+
+
+def test_download_preserves_params_for_injected_policy(tmp_path: Path) -> None:
+    """Uma política que serializa filtros continua recebendo somente parâmetros da consulta."""
+
+    class SerializingPolicy(CachedWeatherClient):
+        def fetch(self, *, bypass_cache=False, **params):
+            json.dumps(params)
+            return super().fetch(bypass_cache=bypass_cache, **params)
+
+    policy = SerializingPolicy(Client(), tmp_path / "cache")
+    manifest = BatchManifest(tmp_path / "batches.json")
+    download_weather(
+        Location("x", "X", 0, 0, "UTC"),
+        "2024-01-01",
+        "2024-01-01",
+        ["precipitation"],
+        tmp_path / "raw",
+        policy,
+        manifest=manifest,
+    )
+    assert manifest.snapshot()[0]["execution_metrics"]["http_attempts"] == 1
 
 
 def test_download_rejects_bad_inputs_before_http(tmp_path: Path) -> None:
@@ -210,3 +245,8 @@ def test_failed_force_refresh_remains_pending_until_resume_fetches_new_source(
         results[0]["sha256"],
     ]
     assert transport.calls == 5
+    assert state["execution_metrics"] == {
+        "http_attempts": 5,
+        "http_retries": 2,
+        "response_bytes": original["byte_count"] + results[0]["byte_count"],
+    }

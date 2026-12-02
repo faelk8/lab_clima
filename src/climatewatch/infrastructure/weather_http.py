@@ -4,6 +4,7 @@ import json
 import urllib.error
 import urllib.parse
 import urllib.request
+from http.client import HTTPException, HTTPResponse, IncompleteRead
 from typing import Any
 
 
@@ -16,12 +17,15 @@ class WeatherSourceError(RuntimeError):
         status_code: int | None = None,
         retry_after: float | None = None,
         body: bytes | None = None,
+        *,
+        bytes_read: int | None = None,
     ) -> None:
         """Guarda metadados de retry quando a origem os fornece."""
         super().__init__(message)
         self.status_code = status_code
         self.retry_after = retry_after
         self.body = body
+        self.bytes_read = bytes_read if bytes_read is not None else len(body) if body else 0
 
 
 class WeatherHttpClient:
@@ -75,16 +79,18 @@ class WeatherHttpClient:
                 content_length = response.headers.get("Content-Length")
                 if content_length and int(content_length) > response_limit:
                     raise WeatherSourceError("resposta excede limite de bytes", response.status)
-                body = response.read(response_limit + 1)
+                body = _read_bounded_body(response, response_limit + 1)
                 if len(body) > response_limit:
                     raise WeatherSourceError(
                         "resposta excede limite de bytes", response.status, body=body
                     )
                 if response.status != 200:
-                    raise WeatherSourceError(f"origem retornou HTTP {response.status}")
+                    raise WeatherSourceError(
+                        f"origem retornou HTTP {response.status}", bytes_read=len(body)
+                    )
                 try:
                     payload = json.loads(body)
-                except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+                except (ValueError, RecursionError) as exc:
                     raise WeatherSourceError(
                         "resposta JSON inválida", response.status, body=body
                     ) from exc
@@ -102,6 +108,37 @@ class WeatherHttpClient:
             ) from exc
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
             raise WeatherSourceError(f"falha consultando origem climática: {exc}") from exc
+
+
+def _read_bounded_body(response: HTTPResponse, limit: int) -> bytes:
+    """Coleta payload por leituras curtas para preservar a medição em falhas."""
+    body = bytearray()
+    try:
+        if not isinstance(response, HTTPResponse):
+            return response.read(limit)
+        while len(body) < limit:
+            chunk = response.read1(min(64 * 1024, limit - len(body)))
+            if not chunk:
+                break
+            body.extend(chunk)
+    except IncompleteRead as exc:
+        # HTTPResponse.read1 já devolve cada trecho de payload. Uma exceção
+        # durante a leitura do próximo delimitador pode conter bytes de framing.
+        partial_size = 0 if isinstance(response, HTTPResponse) else len(exc.partial)
+        raise WeatherSourceError(
+            "leitura da resposta incompleta",
+            response.status,
+            bytes_read=len(body) + partial_size,
+        ) from exc
+    except TimeoutError as exc:
+        raise WeatherSourceError(
+            "tempo limite ao ler a resposta climática", bytes_read=len(body)
+        ) from exc
+    except (HTTPException, OSError) as exc:
+        raise WeatherSourceError(
+            "falha ao ler a resposta climática", response.status, bytes_read=len(body)
+        ) from exc
+    return bytes(body)
 
 
 def _retry_after_seconds(value: str | None) -> float | None:

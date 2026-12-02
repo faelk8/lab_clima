@@ -7,7 +7,7 @@ from typing import Any
 
 from climatewatch.domain.weather import ContractError, Location, parse_hourly_payload
 from climatewatch.infrastructure.batch_manifest import BatchManifest
-from climatewatch.infrastructure.http_policy import CachedWeatherClient
+from climatewatch.infrastructure.http_policy import CachedWeatherClient, FetchMetrics
 from climatewatch.infrastructure.quarantine import QuarantineStore
 from climatewatch.infrastructure.raw_store import RawStore
 from climatewatch.infrastructure.weather_http import WeatherHttpClient
@@ -69,16 +69,18 @@ def download_weather(
             # Raw ausente invalida o replay concluído; force também ignora cache antigo.
             _, entry = batch_manifest.begin(params, force=True, _claimed=True)
         try:
+            metrics = FetchMetrics()
             try:
-                body, response = http.fetch(
-                    latitude=location.latitude,
-                    longitude=location.longitude,
-                    start=start,
-                    end=end,
-                    variables=variables,
-                    timezone_name=location.timezone_name,
-                    bypass_cache=force_refresh or entry.get("force_refresh_pending", False),
-                )
+                with http.capture_metrics(metrics):
+                    body, response = http.fetch(
+                        latitude=location.latitude,
+                        longitude=location.longitude,
+                        start=start,
+                        end=end,
+                        variables=variables,
+                        timezone_name=location.timezone_name,
+                        bypass_cache=force_refresh or entry.get("force_refresh_pending", False),
+                    )
             except Exception as source_error:
                 invalid_body = getattr(source_error, "body", None)
                 if invalid_body is not None:
@@ -96,6 +98,16 @@ def download_weather(
                     ).save(raw, str(source_error))
                     batch_manifest.fail(batch_id, str(source_error), str(quarantine_path), raw)
                 raise
+            finally:
+                if metrics.observed:
+                    batch_manifest.record_execution_metrics(
+                        batch_id,
+                        {
+                            "http_attempts": metrics.http_attempts,
+                            "http_retries": metrics.http_retries,
+                            "response_bytes": metrics.response_bytes,
+                        },
+                    )
             raw = RawStore(output).save(
                 body, {"source": "open-meteo", **params, "batch_id": batch_id, **response}
             )
