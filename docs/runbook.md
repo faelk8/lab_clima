@@ -42,6 +42,8 @@ O relatório inclui contagens por estado, tentativas e retries de lote, tentativ
 
 As chamadas HTTP e os bytes recebidos acumulam as medições disponíveis das execuções de cada lote, inclusive após refresh. Os bytes raw descrevem o arquivo atualmente referenciado pelo manifesto. A consulta do relatório apenas lê o manifesto.
 
+Para lotes legados com falha, o relatório usa o tamanho do arquivo disponível. O contador desse manifesto pode ter vindo de um raw anterior. As novas gravações associam o tamanho ao hash do raw que o originou.
+
 ## Falhas e recuperação
 
 - HTTP 429: esperar `Retry-After`; o código repete até três tentativas e interrompe no orçamento.
