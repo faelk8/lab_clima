@@ -40,6 +40,8 @@ docker compose run --build --rm climatewatch \
 
 O relatório inclui contagens por estado, tentativas e retries de lote, tentativas e retries HTTP observados, bytes conhecidos, duração observável e idade de backfill em dias. As fórmulas acompanham o JSON. Manifestos antigos sem esses campos permanecem sem medição; bytes podem ser recuperados do raw somente quando o arquivo ainda existe. A idade de backfill compara a data final inclusiva solicitada com a data UTC do relatório e não mede atraso operacional. Para atraso operacional seria necessário registrar uma agenda ou horário de publicação da fonte, que não faz parte deste laboratório.
 
+As chamadas HTTP e os bytes recebidos acumulam as medições disponíveis das execuções de cada lote, inclusive após refresh. Os bytes raw descrevem o arquivo atualmente referenciado pelo manifesto. A consulta do relatório apenas lê o manifesto.
+
 ## Falhas e recuperação
 
 - HTTP 429: esperar `Retry-After`; o código repete até três tentativas e interrompe no orçamento.
