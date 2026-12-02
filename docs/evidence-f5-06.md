@@ -2,7 +2,7 @@
 
 ## Estado consolidado
 
-O MVP didático de coleta histórica, transformação Spark e exploração local está implementado e validado em Docker/local. Isso não significa serviço de produção. F5-07, a conferência final da memória Jota, permanece como próxima etapa e não foi executada neste fechamento.
+O MVP didático de coleta histórica, transformação Spark e exploração local está implementado e validado em Docker/local. Isso não significa serviço de produção. A conferência final da memória Jota foi concluída na [F5-07](evidence-f5-07.md).
 
 ## Matriz de requisitos
 
