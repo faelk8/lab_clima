@@ -109,10 +109,13 @@ def verify() -> None:
                 selected = f"{url}?location={LOCATION_ID}&start={DAY}&end={end}"
                 with urlopen(selected, timeout=60) as resp:
                     page = resp.read().decode()
-                for expected in (
-                    f"<td>{DAY}</td>", "24.0 mm", "20.0 °C", "24/24", "abaixo:", "São Paulo",
-                ):
-                    assert expected in page
+                daily_row = (
+                    f"<tr><td>{DAY}</td><td>24.0 mm</td>"
+                    "<td>20.0 °C</td><td>24/24</td></tr>"
+                )
+                assert daily_row in page
+                assert "abaixo: 24.0 mm (24/24 horas)" in page
+                assert "São Paulo" in page
                 with urlopen(f"{url}?start=2024-02-01&end=2024-02-01", timeout=60) as resp:
                     assert "Não há dados Gold" in resp.read().decode()
             finally:
