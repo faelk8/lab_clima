@@ -25,12 +25,12 @@ def heading_slugs(path: Path) -> set[str]:
 
 def check_links() -> tuple[int, list[str]]:
     """Verifica destinos e âncoras em links Markdown locais."""
-    pages = [ROOT / "README.md", *ROOT.joinpath("docs").glob("*.md")]
-    pages.extend(ROOT.joinpath("docs/adr").glob("*.md"))
+    pages = [ROOT / "README.md", *ROOT.joinpath("docs").rglob("*.md")]
     errors: list[str] = []
     checked = 0
     for page in pages:
-        if page.name in {"learning-notes.md", "plan.md"}:
+        excluded = page.name in {"learning-notes.md", "plan.md"}
+        if excluded or "evidence" in page.relative_to(ROOT).parts:
             continue
         body = page.read_text(encoding="utf-8")
         for raw in re.findall(r"(?<!!)\[[^\]]*\]\(([^)]+)\)", body):

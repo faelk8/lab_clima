@@ -39,4 +39,5 @@ dashboard:
 
 docs:
 	python docs/check_portal.py
+	python docs/check_social_drafts.py
 	sphinx-build -E -a -W --keep-going -b html docs /tmp/climatewatch-sphinx
