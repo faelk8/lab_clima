@@ -39,7 +39,12 @@ def summarize_batches(
                 backfill_ages.append((report_date - end_date).days)
 
         byte_count = entry.get("byte_count")
-        if isinstance(byte_count, int) and byte_count >= 0:
+        digest = entry.get("sha256")
+        measured_raw = isinstance(digest, str) and entry.get("byte_count_sha256") == digest
+        legacy_success = entry.get("status") == "succeeded"
+        if type(byte_count) is int and (
+            (measured_raw and byte_count >= 0) or (legacy_success and byte_count > 0)
+        ):
             raw_byte_counts.append(byte_count)
         else:
             raw_path = entry.get("raw_path")
@@ -96,7 +101,9 @@ def summarize_batches(
             "response_bytes": (
                 "Bytes recebidos e contados pela política HTTP durante as tentativas observadas."
             ),
-            "raw_bytes": "Soma de byte_count persistido ou tamanho do raw ainda disponível.",
+            "raw_bytes": (
+                "Soma de tamanhos confirmados pelo manifesto ou pelo arquivo raw disponível."
+            ),
             "execution_duration_seconds": (
                 "completed_at - started_at para lotes concluídos com timestamps válidos."
             ),

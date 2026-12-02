@@ -87,3 +87,14 @@ def test_raw_directory_size_is_not_a_payload_measurement(tmp_path: Path) -> None
     """A recuperação de tamanho de raw exige um arquivo regular."""
     report = summarize_batches([{"status": "failed", "raw_path": str(tmp_path)}])
     assert report["raw_bytes"]["total"] is None
+
+
+def test_legacy_raw_uses_observable_sizes(tmp_path: Path) -> None:
+    """O tamanho antigo pode referir outro raw após uma falha de refresh."""
+    raw_path = tmp_path / "quarantined.json"
+    raw_path.write_bytes(b"invalid body!!")
+    failed = {"status": "failed", "byte_count": 70, "raw_path": str(raw_path)}
+    old_success = {"status": "succeeded", "byte_count": 0}
+    assert summarize_batches([failed, old_success])["raw_bytes"]["total"] == 14
+    raw_path.unlink()
+    assert summarize_batches([failed, old_success])["raw_bytes"]["total"] is None

@@ -89,6 +89,7 @@ class BatchManifest:
                 sha256=digest,
                 raw_path=manifest["raw_path"],
                 byte_count=manifest.get("byte_count"),
+                byte_count_sha256=digest,
                 completed_at=self._now(),
                 updated_at=self._now(),
                 error=None,
@@ -114,6 +115,7 @@ class BatchManifest:
                 entry["raw_path"] = raw_manifest["raw_path"]
                 entry["sha256"] = raw_manifest["sha256"]
                 entry["byte_count"] = raw_manifest.get("byte_count")
+                entry["byte_count_sha256"] = raw_manifest["sha256"]
             batches[batch_id] = entry
         return entry
 
