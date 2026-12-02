@@ -1,10 +1,12 @@
 """Leitor limitado para as tabelas Gold materializadas pelo SDP."""
 
-from datetime import date, datetime, time, timedelta
+from datetime import date
 from typing import Any
 
 from pyspark.sql import DataFrame, SparkSession
-from pyspark.sql.functions import col, lit
+from pyspark.sql.functions import col, lit, to_date
+from pyspark.sql.functions import max as max_
+from pyspark.sql.functions import min as min_
 
 GOLD_DAILY = "spark_catalog.climatewatch_f3.gold_daily"
 GOLD_INDICATORS = "spark_catalog.climatewatch_f3.gold_indicators"
@@ -19,6 +21,19 @@ class GoldReader:
             raise ValueError(f"max_rows deve estar entre 1 e {MAX_ROWS}")
         self._spark = spark
         self._max_rows = max_rows
+
+    def available_periods(self) -> dict[str, tuple[date, date]]:
+        """Retorna as primeiras e últimas datas Gold disponíveis por cidade."""
+        frame = self._table(GOLD_DAILY)
+        if frame is None:
+            return {}
+        rows = (
+            frame.where(col("local_date").isNotNull())
+            .groupBy("location_id")
+            .agg(min_("local_date").alias("first_day"), max_("local_date").alias("last_day"))
+            .collect()
+        )
+        return {row.location_id: (row.first_day, row.last_day) for row in rows}
 
     def daily(
         self, location_id: str, start: date, end: date
@@ -41,25 +56,21 @@ class GoldReader:
         return [row.asDict(recursive=True) for row in rows]
 
     def indicators(
-        self, location_id: str, start: date, end: date
+        self, location_id: str, start: date, end: date, *, latest: bool = False
     ) -> list[dict[str, Any]]:
-        """Retorna indicadores Gold no período UTC, limitados a max_rows."""
+        """Retorna indicadores no período civil da cidade ou somente o mais recente."""
         _validate_query(location_id, start, end)
         frame = self._table(GOLD_INDICATORS)
         if frame is None:
             return []
-        start_at = datetime.combine(start, time.min)
-        end_at = datetime.combine(end + timedelta(days=1), time.min)
-        rows = (
-            frame.where(
-                (col("location_id") == lit(location_id))
-                & (col("observed_at_utc") >= lit(start_at))
-                & (col("observed_at_utc") < lit(end_at))
-            )
-            .orderBy("observed_at_utc", "source", "model")
-            .limit(self._max_rows)
-            .collect()
+        day = to_date(col("local_time"))
+        filtered = frame.where(
+            (col("location_id") == lit(location_id)) & (day >= lit(start)) & (day <= lit(end))
         )
+        timestamp = col("observed_at_utc").desc() if latest else col("observed_at_utc").asc()
+        rows = filtered.orderBy(timestamp, "source", "model").limit(
+            1 if latest else self._max_rows
+        ).collect()
         return [row.asDict(recursive=True) for row in rows]
 
     def _table(self, table: str) -> DataFrame | None:
