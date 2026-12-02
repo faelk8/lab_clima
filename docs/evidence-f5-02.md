@@ -4,8 +4,8 @@ Execução em 2 de dezembro de 2026 para a Issue #48. A evidência usa este cami
 
 ## Instalação limpa
 
-- `POETRY_VIRTUALENVS_IN_PROJECT=false POETRY_VIRTUALENVS_PATH=/tmp/climatewatch-f5-02-venvs poetry env use "$(command -v python3.12)"`: criou o ambiente descartável fora do checkout.
-- `POETRY_CACHE_DIR=/tmp/climatewatch-f5-02-cache POETRY_VIRTUALENVS_IN_PROJECT=false POETRY_VIRTUALENVS_PATH=/tmp/climatewatch-f5-02-venvs poetry sync`: instalou os 24 pacotes travados e o projeto. O primeiro passe sem `POETRY_CACHE_DIR` foi bloqueado porque o sandbox não permite gravar no cache global; a repetição usando `/tmp` passou.
+- `POETRY_VIRTUALENVS_IN_PROJECT=false POETRY_VIRTUALENVS_PATH=/tmp/climatewatch-f5-02-clean-venvs poetry env use "$(command -v python3.12)"`: criou um virtualenv novo e vazio fora do checkout.
+- `POETRY_CACHE_DIR=/tmp/climatewatch-f5-02-clean-cache POETRY_VIRTUALENVS_IN_PROJECT=false POETRY_VIRTUALENVS_PATH=/tmp/climatewatch-f5-02-clean-venvs poetry sync`: instalou os 26 pacotes travados e o projeto. O cache em `/tmp` evita a escrita bloqueada no cache global pelo sandbox.
 - O grupo de desenvolvimento adiciona `pytest-cov` para que o relatório de cobertura também seja reproduzível pelo lockfile.
 
 ## Validação local
