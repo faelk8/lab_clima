@@ -1,0 +1,32 @@
+# Demonstração local do ClimateWatch
+
+Esta demonstração é para estudo local em Docker. Ela usa uma fixture sintética e não requer uma API climática durante a execução dos dados e do painel.
+
+## Reproduzir o fluxo offline
+
+Na raiz do repositório, execute:
+
+```bash
+CLIMATEWATCH_F4_E2E=1 poetry run pytest -q tests/e2e/test_offline_demo.py
+poetry run pytest -q tests/contracts/test_architecture.py
+```
+
+O primeiro comando cria um contexto de build com os arquivos necessários, constrói a imagem e executa os contêineres com a rede externa desativada. O teste cria um volume Docker descartável, ingere uma fixture de 24 horas, roda o SDP duas vezes e consulta o painel HTTP dentro do contêiner pelo loopback. O volume é removido ao terminar. O build inicial pode baixar dependências.
+
+O resultado sintético esperado é uma linha Bronze, 24 observações Silver, uma linha Gold diária e 24 indicadores. A tabela diária deve mostrar 24,0 mm, temperatura média de 20,0 °C e cobertura 24/24. A seção do limiar demonstra 24,0 mm abaixo de 50 mm com 24 horas de cobertura. O teste também consulta um período sem dados e confere a mensagem correspondente.
+
+O teste é automatizado e não salva uma captura de tela. A fixture e seu volume são temporários; não ficam disponíveis para abrir em uma segunda sessão do navegador. A validação da resposta HTTP e da linha renderizada está descrita no [runbook](runbook.md) e no código em [offline_demo.py](../tests/e2e/offline_demo.py).
+
+## Explorar um catálogo Gold já materializado
+
+Se o catálogo local `data/warehouse/f3` já tiver sido gerado, inicie o painel na raiz do projeto:
+
+```bash
+poetry run climatewatch-dashboard --host 127.0.0.1 --port 8765
+```
+
+Abra <http://127.0.0.1:8765>. Escolha local e período e consulte a tabela e a série. O painel lê apenas Gold e não inicia ingestão. O caminho interativo requer dados Gold locais; a execução offline acima é a opção autocontida. Veja o [runbook](runbook.md) para comandos do pipeline e recuperação.
+
+## Interpretação
+
+Os valores usados na demonstração são sintéticos. Para dados reais já processados, o painel mostra agregações de produto climático modelado, não medições confirmadas por estações, previsão própria, risco ou alerta oficial. A cobertura horária informa quantas observações entraram no agregado; uma janela incompleta não sustenta a mesma conclusão de uma janela completa. Consulte [contratos de dados](data-contracts.md), [arquitetura](architecture.md) e as [notas da Fase 4](learning-notes-f4.md).
