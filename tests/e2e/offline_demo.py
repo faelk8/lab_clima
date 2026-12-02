@@ -87,6 +87,7 @@ def verify() -> None:
         daily = query.daily(LOCATION_ID, date.fromisoformat(DAY), end)
         assert len(daily) == 1
         row = daily[0]
+        assert row["local_date"] == date.fromisoformat(DAY)
         facts = {
             key: row[key]
             for key in ("precipitation_mm", "temperature_avg_c", "observed_hours", "expected_hours")
@@ -97,7 +98,7 @@ def verify() -> None:
         }
         indicators = query.indicators(LOCATION_ID, date.fromisoformat(DAY), end)
         assert len(indicators) == 24
-        assert indicators[-1]["precipitation_24h_mm"] == 24.0
+        assert [row["precipitation_24h_mm"] for row in indicators] == list(range(1, 25))
         assert indicators[-1]["complete_24h_window"] is True
         handler = create_handler(query, [{"location_id": LOCATION_ID, "name": "São Paulo"}])
         with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
@@ -108,14 +109,18 @@ def verify() -> None:
                 selected = f"{url}?location={LOCATION_ID}&start={DAY}&end={end}"
                 with urlopen(selected, timeout=60) as resp:
                     page = resp.read().decode()
-                for expected in ("24.0 mm", "20.0 °C", "24/24", "abaixo:", "São Paulo"):
+                for expected in (
+                    f"<td>{DAY}</td>", "24.0 mm", "20.0 °C", "24/24", "abaixo:", "São Paulo",
+                ):
                     assert expected in page
                 with urlopen(f"{url}?start=2024-02-01&end=2024-02-01", timeout=60) as resp:
                     assert "Não há dados Gold" in resp.read().decode()
             finally:
                 server.shutdown()
                 thread.join()
-        print("F4-06=" + json.dumps({"tables": tables, "daily": facts}, sort_keys=True))
+        # Leva os valores horários e datas ao snapshot para detectar drift no replay.
+        snapshot = {"tables": tables, "daily": daily, "indicators": indicators}
+        print("F4-06=" + json.dumps(snapshot, default=str, sort_keys=True))
     finally:
         spark.stop()
 

@@ -14,6 +14,23 @@ RUNNER = "tests/e2e/offline_demo.py"
 SPEC = "/app/spark-pipeline.yml"
 
 
+def _build_context(directory: Path) -> None:
+    """Prepara uma árvore explícita sem dados, credenciais ou caches do checkout."""
+    directory.mkdir()
+    inputs = [
+        ROOT / name for name in (
+            "Dockerfile", "pyproject.toml", "poetry.lock", "spark-pipeline.yml",
+            "config/locations.json", "config/spark/hive-site.xml", RUNNER,
+        )
+    ]
+    inputs.extend((ROOT / "src" / "climatewatch").rglob("*.py"))
+    inputs.extend((ROOT / "src" / "climatewatch" / "pipelines").glob("*.sql"))
+    for source in inputs:
+        target = directory / source.relative_to(ROOT)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+
+
 def _docker(*args: str) -> str:
     result = subprocess.run(
         ["docker", *args], cwd=ROOT, capture_output=True, text=True, timeout=600, check=False,
@@ -30,7 +47,9 @@ def _docker(*args: str) -> str:
 def test_offline_pipeline_to_dashboard_and_replay(tmp_path: Path) -> None:
     """Valida fixture, pipeline SDP, leitor e UI em volume temporário exclusivo."""
     image_file = tmp_path / "image"
-    _docker("build", "--iidfile", str(image_file), ".")
+    context = tmp_path / "build-context"
+    _build_context(context)
+    _docker("build", "--iidfile", str(image_file), str(context))
     image = image_file.read_text().strip()
     volume = f"climatewatch-f4-06-{uuid4().hex}"
     _docker("volume", "create", volume)
@@ -39,7 +58,7 @@ def test_offline_pipeline_to_dashboard_and_replay(tmp_path: Path) -> None:
         return _docker(
             "run", "--rm", "--network", "none", "--hostname", "climatewatch-offline",
             "--add-host", "climatewatch-offline:127.0.0.1", "--mount",
-            f"type=volume,source={volume},target=/app/data",
+            f"type=volume,source={volume},target=/app/data,volume-nocopy",
             "-e", "SPARK_LOCAL_IP=127.0.0.1", "-e", "SPARK_CONF_DIR=/app/config/spark",
             "-e", "PYSPARK_SUBMIT_ARGS=--conf spark.sql.catalogImplementation=hive "
             "--conf spark.sql.warehouse.dir="

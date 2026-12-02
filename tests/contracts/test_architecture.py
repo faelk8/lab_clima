@@ -19,9 +19,14 @@ def test_domain_imports_only_standard_library_or_domain() -> None:
             elif isinstance(node, ast.ImportFrom):
                 if node.level:
                     relative = "." * node.level + (node.module or "")
-                    names = [resolve_name(relative, package)]
+                    module = resolve_name(relative, package)
                 else:
-                    names = [node.module or ""]
+                    module = node.module or ""
+                names = (
+                    [f"climatewatch.{alias.name}" for alias in node.names]
+                    if module == "climatewatch"
+                    else [module]
+                )
             else:
                 continue
             for name in names:
