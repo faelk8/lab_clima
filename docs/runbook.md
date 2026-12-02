@@ -66,3 +66,12 @@ docker compose run --build --rm climatewatch spark-pipelines run --spec /app/spa
 ```
 
 O catálogo Hive e os dados do SDP persistem em `data/warehouse/f3` e `data/warehouse/sdp`. Preserve esses diretórios durante recuperação. O `run` relê os objetos raw com sidecar, aplica rejeições em `silver_rejected`, resolve revisões por instante de ingestão e recalcula Gold. Examine flags de qualidade antes de tentar corrigir a origem. Uma falha de schema ou de execução não deve levar à remoção dos objetos raw; corrija o dado ou transformação, valide com `dry-run` e repita `run`. O teste opt-in `CLIMATEWATCH_F3_REPLAY=1 poetry run pytest -q tests/integration/test_pipeline_replay.py` verifica replay e correção histórica.
+
+## Conferir o fluxo offline em Docker
+
+```bash
+CLIMATEWATCH_F4_E2E=1 poetry run pytest -q tests/e2e/test_offline_demo.py
+poetry run pytest -q tests/contracts/test_architecture.py
+```
+
+O primeiro comando constrói uma imagem com os arquivos de código e configuração do teste, usa contêineres com `--network none` e cria um volume Docker vazio e exclusivo. A construção inicial pode precisar baixar dependências. A ingestão usa uma fixture sintética de 24 horas, o pipeline roda duas vezes e a consulta do painel usa somente o loopback dentro do contêiner. O teste espera uma linha Bronze, 24 observações Silver, uma linha Gold diária e 24 indicadores Gold. No painel, espera 24,0 mm de chuva, 20,0 °C de temperatura média e cobertura de 24/24 horas. O segundo comando verifica os imports do domínio sem iniciar Docker.
