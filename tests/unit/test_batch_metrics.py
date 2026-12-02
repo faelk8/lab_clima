@@ -55,6 +55,7 @@ def test_summarize_batch_metrics_uses_documented_fields() -> None:
     }
     assert report["execution_duration_seconds"]["total"] == 3
     assert report["backfill_age_days"]["mean"] == 1
+    assert report["backfill_reference_date"] == "2026-12-02"
     assert "não atraso operacional" in report["definitions"]["backfill_age_days"]
     assert "não registra horário de publicação" in report["definitions"]["operational_delay"]
 

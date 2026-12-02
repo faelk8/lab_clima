@@ -12,7 +12,8 @@ def summarize_batches(
     entries: list[dict[str, Any]], *, as_of: date | None = None
 ) -> dict[str, Any]:
     """Calcula contagens e estatísticas sem completar metadados ausentes."""
-    report_date = as_of or datetime.now(timezone.utc).date()
+    generated_at = datetime.now(timezone.utc)
+    report_date = as_of or generated_at.date()
     status_counts = Counter(str(entry.get("status", "unknown")) for entry in entries)
     durations: list[float] = []
     backfill_ages: list[int] = []
@@ -76,7 +77,8 @@ def summarize_batches(
         if type(entry.get("attempts")) is int and entry["attempts"] >= 0
     ]
     return {
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": generated_at.isoformat(),
+        "backfill_reference_date": report_date.isoformat(),
         "batch_count": len(entries),
         "status_counts": dict(sorted(status_counts.items())),
         "batch_attempts": sum(known_app_attempts) if known_app_attempts else None,
@@ -108,8 +110,7 @@ def summarize_batches(
                 "completed_at - started_at para lotes concluídos com timestamps válidos."
             ),
             "backfill_age_days": (
-                "Dias de calendário entre a data final inclusiva solicitada e a data do "
-                "relatório UTC; "
+                "Dias entre a data final inclusiva solicitada e backfill_reference_date; "
                 "idade de dado histórico, não atraso operacional."
             ),
             "operational_delay": (
