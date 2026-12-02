@@ -53,27 +53,40 @@ def test_offline_pipeline_to_dashboard_and_replay(tmp_path: Path) -> None:
     image = image_file.read_text().strip()
     volume = f"climatewatch-f4-06-{uuid4().hex}"
     _docker("volume", "create", volume)
-
-    def isolated(*args: str) -> str:
-        return _docker(
-            "run", "--rm", "--network", "none", "--hostname", "climatewatch-offline",
-            "--add-host", "climatewatch-offline:127.0.0.1", "--mount",
-            f"type=volume,source={volume},target=/app/data,volume-nocopy",
-            "-e", "SPARK_LOCAL_IP=127.0.0.1", "-e", "SPARK_CONF_DIR=/app/config/spark",
-            "-e", "PYSPARK_SUBMIT_ARGS=--conf spark.sql.catalogImplementation=hive "
-            "--conf spark.sql.warehouse.dir="
-            "file:///app/data/warehouse/f3/warehouse pyspark-shell",
-            image, *args,
-        )
-
-    def snapshot() -> dict:
-        output = isolated("python", RUNNER, "verify")
-        return json.loads(
-            next(line.removeprefix("F4-06=") for line in output.splitlines()
-                 if line.startswith("F4-06="))
-        )
-
     try:
+        uid = _docker(
+            "run", "--rm", "--network", "none", "--entrypoint", "id", image, "-u",
+        ).strip()
+        gid = _docker(
+            "run", "--rm", "--network", "none", "--entrypoint", "id", image, "-g",
+        ).strip()
+        assert int(uid) > 0, "o fluxo E2E deve executar como usuário não-root"
+        assert int(gid) > 0, "o fluxo E2E deve executar com grupo não privilegiado"
+        _docker(
+            "run", "--rm", "--network", "none", "--user", "0:0", "--mount",
+            f"type=volume,source={volume},target=/app/data,volume-nocopy",
+            image, "chown", f"{uid}:{gid}", "/app/data",
+        )
+
+        def isolated(*args: str) -> str:
+            return _docker(
+                "run", "--rm", "--network", "none", "--hostname", "climatewatch-offline",
+                "--add-host", "climatewatch-offline:127.0.0.1", "--mount",
+                f"type=volume,source={volume},target=/app/data,volume-nocopy",
+                "-e", "SPARK_LOCAL_IP=127.0.0.1", "-e", "SPARK_CONF_DIR=/app/config/spark",
+                "-e", "PYSPARK_SUBMIT_ARGS=--conf spark.sql.catalogImplementation=hive "
+                "--conf spark.sql.warehouse.dir="
+                "file:///app/data/warehouse/f3/warehouse pyspark-shell",
+                image, *args,
+            )
+
+        def snapshot() -> dict:
+            output = isolated("python", RUNNER, "verify")
+            return json.loads(
+                next(line.removeprefix("F4-06=") for line in output.splitlines()
+                     if line.startswith("F4-06="))
+            )
+
         isolated("python", RUNNER, "prepare")
         isolated("spark-pipelines", "dry-run", "--spec", SPEC)
         isolated("spark-pipelines", "run", "--spec", SPEC)

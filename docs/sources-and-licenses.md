@@ -12,6 +12,6 @@ Fonte de coordenadas: [Open-Meteo Geocoding API](https://open-meteo.com/en/docs/
 
 Histórico climático: [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api), `https://archive-api.open-meteo.com/v1/archive`. A documentação informa produtos de reanálise/modelos com diferentes grades e períodos. Nunca rotular esses dados como observação direta em estação. O payload pode incluir metadados de modelo; se não vierem, `model` permanece `unspecified` até a camada de parsing determinar origem.
 
-Termos consultados: [Open-Meteo Terms](https://open-meteo.com/en/terms). O acesso gratuito é para uso não comercial e exige atribuição CC BY 4.0, sujeito aos limites e termos atuais. Revisar antes de uso promocional/comercial e antes de distribuir dados derivados. INMET fica fora da Fase 1.
+Termos consultados em 02/12/2026: [Open-Meteo Terms](https://open-meteo.com/en/terms). A página oficial confirma que o serviço gratuito é para uso não comercial e que os dados da API são licenciados em CC BY 4.0; também publica limites de chamadas e reserva o direito de atualizar os termos. Conferir a página novamente antes de qualquer redistribuição ou uso fora do estudo local. O repositório não declara uma licença própria para seu código. INMET fica fora da Fase 1.
 
 Dados climáticos ainda não foram baixados. As fixtures em `data/fixtures` são sintéticas e não representam medições.

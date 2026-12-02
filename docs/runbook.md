@@ -67,6 +67,18 @@ docker compose run --build --rm climatewatch spark-pipelines run --spec /app/spa
 
 O catálogo Hive e os dados do SDP persistem em `data/warehouse/f3` e `data/warehouse/sdp`. Preserve esses diretórios durante recuperação. O `run` relê os objetos raw com sidecar, aplica rejeições em `silver_rejected`, resolve revisões por instante de ingestão e recalcula Gold. Examine flags de qualidade antes de tentar corrigir a origem. Uma falha de schema ou de execução não deve levar à remoção dos objetos raw; corrija o dado ou transformação, valide com `dry-run` e repita `run`. O teste opt-in `CLIMATEWATCH_F3_REPLAY=1 poetry run pytest -q tests/integration/test_pipeline_replay.py` verifica replay e correção histórica.
 
+## Usuário e contexto do Docker local
+
+O serviço Compose executa como usuário não-root. Por padrão usa UID/GID 1000; em Linux, copie `.env.example` para `.env` e ajuste `CLIMATEWATCH_UID` e `CLIMATEWATCH_GID` aos resultados de `id -u` e `id -g`. Recrie a imagem com `docker compose build` após alterar esses valores. Grupos já existentes na imagem são reutilizados; UID/GID zero, texto não numérico e zeros iniciais são recusados. A configuração e o pipeline são mounts somente leitura; `data/` é gravável para persistir raw e tabelas. O compose não publica portas. O `.dockerignore` permite apenas os arquivos de build/runtime explicitamente listados; dados, credenciais, testes e demais arquivos locais ficam fora do contexto. O opt-in Silver monta sua especificação de pipeline do host como somente leitura no container. O arquivo `.env.example` contém somente IDs, sem segredos.
+
+Se estiver migrando dados criados por versões anteriores que rodavam como root, confira primeiro quais caminhos têm outro proprietário:
+
+```bash
+find data -maxdepth 4 ! -uid "$(id -u)" -printf '%u:%g %m %p\n'
+```
+
+Faça backup e inspecione o resultado. Somente se confirmar que os diretórios pertencem ao antigo contêiner do laboratório, ajuste sua propriedade ao usuário local; por exemplo, `sudo chown -R "$(id -u):$(id -g)" data`. Essa operação não é executada pelo Compose. Depois, confirme a escrita com `docker compose run --rm climatewatch sh -c 'id; test -w /app/data/warehouse'` antes de rodar o pipeline. Dados legados permanecem no host e não são apagados pela troca de usuário.
+
 ## Conferir o fluxo offline em Docker
 
 ```bash
