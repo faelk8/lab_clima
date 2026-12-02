@@ -35,6 +35,17 @@ def test_reader_caps_row_limit() -> None:
         GoldReader(Mock(), max_rows=10_001)
 
 
+def test_daily_page_reports_truncation_without_returning_extra_row() -> None:
+    reader = GoldReader(Mock(), max_rows=1)
+    first = {"local_date": date(2026, 10, 1)}
+    second = {"local_date": date(2026, 10, 2)}
+    daily = Mock(return_value=[first, second])
+    reader._daily = daily  # type: ignore[method-assign]
+
+    assert reader.daily_page("sp", first["local_date"], second["local_date"]) == ([first], True)
+    daily.assert_called_once_with("sp", first["local_date"], second["local_date"], 2)
+
+
 def test_missing_gold_tables_return_empty_results() -> None:
     spark = Mock()
     spark.catalog.tableExists.return_value = False

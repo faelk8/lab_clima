@@ -74,7 +74,7 @@ docker compose run --rm --publish 127.0.0.1:8765:8765 climatewatch \
   python -m climatewatch.interfaces.dashboard --host 0.0.0.0 --port 8765
 ```
 
-Abra <http://127.0.0.1:8765>. O painel consulta somente as tabelas Gold locais; não inicia coleta nem acessa a API. `Ctrl+C` encerra e remove esse contêiner. O Compose padrão não publica portas. Como alternativa de desenvolvimento, `make dashboard` inicia o painel pelo Poetry do host, que precisa de Java 17 ou 21. A demo E2E também confere o HTML pelo loopback do contêiner, usando volume temporário que é removido ao final.
+Abra <http://127.0.0.1:8765>. Se a porta estiver ocupada, use o mapeamento `127.0.0.1:8766:8765` e abra <http://127.0.0.1:8766>. O painel abre no intervalo disponível nas tabelas Gold da cidade selecionada. Troque a cidade ou ajuste as datas e clique em **Aplicar filtros**. `Ctrl+C` encerra e remove o contêiner. Para execução pelo host, use `make dashboard` com Java 17 ou 21.
 
 ## Encerrar e preservar os dados
 

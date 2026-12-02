@@ -30,7 +30,7 @@ docker compose run --rm --publish 127.0.0.1:8765:8765 climatewatch \
   python -m climatewatch.interfaces.dashboard --host 0.0.0.0 --port 8765
 ```
 
-Abra <http://127.0.0.1:8765>. Escolha local e período e consulte a tabela e a série. O painel lê apenas Gold e não inicia ingestão. O caminho interativo requer dados Gold locais; a execução offline acima é a opção autocontida. Veja o [runbook](runbook.md) para comandos do pipeline e recuperação.
+Abra <http://127.0.0.1:8765>. O painel abre com a primeira e a última data disponível da cidade. Ao trocar de cidade, os campos mostram o intervalo correspondente. Clique em **Aplicar filtros** para atualizar o gráfico de chuva, o resumo e os registros diários. A execução offline acima prepara sua própria fixture. Veja o [runbook](runbook.md) para comandos do pipeline e recuperação.
 
 ## Interpretação
 
