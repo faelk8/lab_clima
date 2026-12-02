@@ -4,5 +4,6 @@ Este projeto é destinado a estudo e prática local em Docker; os itens abaixo n
 
 - **Atraso operacional da fonte:** não é calculado porque o manifesto não contém agenda esperada nem horário de publicação da origem. A métrica atual é idade de backfill por dia de calendário, identificada como dado histórico.
 - **Manifestos anteriores às métricas HTTP:** tentativas HTTP e retries só são contados nas execuções instrumentadas. O relatório informa quantos lotes têm essas medições e não estima os ausentes.
+- **Tráfego de rede:** a contagem HTTP mede bytes do corpo fornecidos pelo leitor. Cabeçalhos, enquadramento e bytes retidos abaixo do leitor em falhas não entram nessa medida.
 - **Duração de lotes interrompidos ou legados:** só é resumida quando há `started_at` e `completed_at` válidos. Não se inventa um horário de conclusão para lotes em aberto.
 - **Implantação de produção:** autenticação, observabilidade remota, operação distribuída, disponibilidade e publicação de alertas não fazem parte do objetivo deste laboratório.
