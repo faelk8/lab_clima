@@ -30,3 +30,17 @@ Abra <http://127.0.0.1:8765>. Escolha local e período e consulte a tabela e a s
 ## Interpretação
 
 Os valores usados na demonstração são sintéticos. Para dados reais já processados, o painel mostra agregações de produto climático modelado, não medições confirmadas por estações, previsão própria, risco ou alerta oficial. A cobertura horária informa quantas observações entraram no agregado; uma janela incompleta não sustenta a mesma conclusão de uma janela completa. Consulte [contratos de dados](data-contracts.md), [arquitetura](architecture.md) e as [notas da Fase 4](learning-notes-f4.md).
+
+## Roteiro de vídeo — 45 segundos
+
+O roteiro usa a fixture sintética e não exige chamada ao vivo nem gravação de navegador já existente. Os quadros indicados são instruções para uma gravação futura, não capturas já produzidas.
+
+| Tempo | Quadro | Narração |
+|---|---|---|
+| 0–6 s | Título “ClimateWatch: laboratório local em Docker” e aviso “dados sintéticos” | “Este é o ClimateWatch, um laboratório para estudar coleta e transformação de dados climáticos históricos.” |
+| 6–15 s | Diagrama da arquitetura: API explícita → raw com hash → Spark | “A coleta é uma ação explícita. O payload e os parâmetros ficam preservados para que a transformação possa ser repetida.” |
+| 15–25 s | Destaque das camadas Bronze, Silver e Gold no DAG | “No Spark Declarative Pipelines, Bronze mantém a origem, Silver verifica o contrato e Gold reúne agregados para consulta.” |
+| 25–35 s | Saída textual da demo offline com 24 horas e cobertura 24/24 | “A fixture sintética produziu 24 milímetros e cobertura completa. Esse número valida o fluxo de software, não um risco meteorológico.” |
+| 35–45 s | Portal Sphinx e comando `make docs`; tela final com o CTA | “Guias, contratos e limites estão documentados. Consulte a arquitetura e tente repetir a demonstração offline.” |
+
+**Fecho na tela:** “Estudo local em Docker · fixture sintética · não é previsão ou alerta oficial”. Rascunho local; nenhum vídeo foi gravado ou publicado.

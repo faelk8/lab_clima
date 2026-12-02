@@ -26,6 +26,7 @@ risco ou alerta oficial.
    evidence-f5-02
    evidence-f5-03
    evidence-f5-04
+   evidence-f5-05
 
 .. toctree::
    :maxdepth: 1
