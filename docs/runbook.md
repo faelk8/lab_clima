@@ -67,6 +67,10 @@ docker compose run --build --rm climatewatch spark-pipelines run --spec /app/spa
 
 O catálogo Hive e os dados do SDP persistem em `data/warehouse/f3` e `data/warehouse/sdp`. Preserve esses diretórios durante recuperação. O `run` relê os objetos raw com sidecar, aplica rejeições em `silver_rejected`, resolve revisões por instante de ingestão e recalcula Gold. Examine flags de qualidade antes de tentar corrigir a origem. Uma falha de schema ou de execução não deve levar à remoção dos objetos raw; corrija o dado ou transformação, valide com `dry-run` e repita `run`. O teste opt-in `CLIMATEWATCH_F3_REPLAY=1 poetry run pytest -q tests/integration/test_pipeline_replay.py` verifica replay e correção histórica.
 
+## Usuário e contexto do Docker local
+
+O serviço Compose executa como usuário não-root. Por padrão usa UID/GID 1000; em Linux, copie `.env.example` para `.env` e ajuste `CLIMATEWATCH_UID` e `CLIMATEWATCH_GID` aos resultados de `id -u` e `id -g`. Recrie a imagem com `docker compose build` após alterar esses valores. A configuração e o pipeline são mounts somente leitura; `data/` é gravável para persistir raw e tabelas. O compose não publica portas. O `.dockerignore` mantém dados, credenciais, documentação e arquivos Git fora do contexto de build. O arquivo `.env.example` contém somente IDs, sem segredos.
+
 ## Conferir o fluxo offline em Docker
 
 ```bash
