@@ -3,7 +3,15 @@ ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 PATH="/usr/lib/jvm/java-17-open
 RUN apt-get update && apt-get install -y --no-install-recommends openjdk-17-jre-headless && rm -rf /var/lib/apt/lists/*
 ARG APP_UID=1000
 ARG APP_GID=1000
-RUN groupadd --gid "${APP_GID}" climatewatch \
+RUN case "${APP_UID}:${APP_GID}" in \
+        *[!0-9:]*|0:*|*:0) echo "APP_UID e APP_GID devem ser inteiros positivos" >&2; exit 1 ;; \
+    esac \
+    && if getent passwd "${APP_UID}" >/dev/null; then \
+        echo "APP_UID ${APP_UID} já existe na imagem base" >&2; exit 1; \
+    fi \
+    && if ! getent group "${APP_GID}" >/dev/null; then \
+        groupadd --gid "${APP_GID}" climatewatch; \
+    fi \
     && useradd --uid "${APP_UID}" --gid "${APP_GID}" --create-home \
         --shell /usr/sbin/nologin climatewatch
 WORKDIR /app
