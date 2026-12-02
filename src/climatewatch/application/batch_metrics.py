@@ -1,7 +1,7 @@
 """Agrega métricas observadas do manifesto de ingestão batch."""
 
 from collections import Counter
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from pathlib import Path
 from stat import S_ISREG
 from statistics import mean
@@ -12,10 +12,11 @@ def summarize_batches(
     entries: list[dict[str, Any]], *, as_of: date | None = None
 ) -> dict[str, Any]:
     """Calcula contagens e estatísticas sem completar metadados ausentes."""
-    generated_at = datetime.now(timezone.utc)
+    generated_at = datetime.now(UTC)
     report_date = as_of or generated_at.date()
     status_counts = Counter(str(entry.get("status", "unknown")) for entry in entries)
     durations: list[float] = []
+    failed_durations: list[float] = []
     backfill_ages: list[int] = []
     raw_byte_counts: list[int] = []
     response_byte_counts: list[int] = []
@@ -33,6 +34,9 @@ def summarize_batches(
             and completed >= started
         ):
             durations.append((completed - started).total_seconds())
+        failed = _timestamp(entry.get("failed_at"))
+        if entry.get("status") == "failed" and started and failed and failed >= started:
+            failed_durations.append((failed - started).total_seconds())
 
         params = entry.get("params")
         if isinstance(params, dict):
@@ -93,6 +97,7 @@ def summarize_batches(
         "response_bytes": _summary(response_byte_counts),
         "raw_bytes": _summary(raw_byte_counts),
         "execution_duration_seconds": _summary(durations),
+        "failed_execution_duration_seconds": _summary(failed_durations),
         "backfill_age_days": _summary(backfill_ages),
         "definitions": {
             "batch_attempts": "Soma de attempts persistido por lote.",
@@ -108,6 +113,9 @@ def summarize_batches(
             ),
             "execution_duration_seconds": (
                 "completed_at - started_at para lotes concluídos com timestamps válidos."
+            ),
+            "failed_execution_duration_seconds": (
+                "failed_at - started_at para a tentativa registrada como falha explícita."
             ),
             "backfill_age_days": (
                 "Dias entre a data final inclusiva solicitada e backfill_reference_date; "
@@ -144,7 +152,7 @@ def _timestamp(value: Any) -> datetime | None:
         return None
     if parsed.tzinfo is None:
         return None
-    return parsed.astimezone(timezone.utc)
+    return parsed.astimezone(UTC)
 
 
 def _date(value: Any) -> date | None:

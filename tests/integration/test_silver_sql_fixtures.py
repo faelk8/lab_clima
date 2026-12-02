@@ -5,7 +5,7 @@ import json
 import os
 import shutil
 import subprocess
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -64,7 +64,7 @@ def _write_fixture(
                 "wind_speed_10m",
             ],
         },
-        "ingested_at": datetime.now(timezone.utc).isoformat(),
+        "ingested_at": datetime.now(UTC).isoformat(),
     }
     sidecar_path.write_text(json.dumps(manifest), encoding="utf-8")
     return raw_path, sidecar_path

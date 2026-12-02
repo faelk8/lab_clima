@@ -1,6 +1,6 @@
 """Cálculo de cobertura horária sem mascarar duplicatas ou valores extras."""
 
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 
@@ -13,8 +13,8 @@ def hourly_coverage(
     zone = ZoneInfo(timezone_name)
     first_local = datetime.combine(start, time.min, zone)
     end_local = datetime.combine(end + timedelta(days=1), time.min, zone)
-    first_utc = first_local.astimezone(timezone.utc)
-    end_utc = end_local.astimezone(timezone.utc)
+    first_utc = first_local.astimezone(UTC)
+    end_utc = end_local.astimezone(UTC)
     expected = {
         first_utc + timedelta(hours=offset)
         for offset in range(int((end_utc - first_utc).total_seconds() // 3600))
@@ -24,7 +24,7 @@ def hourly_coverage(
         parsed = datetime.fromisoformat(value)
         if parsed.tzinfo is None:
             parsed = parsed.replace(tzinfo=zone)
-        actual_values.append(parsed.astimezone(timezone.utc))
+        actual_values.append(parsed.astimezone(UTC))
     actual = set(actual_values)
     return {
         "expected_hours": len(expected),

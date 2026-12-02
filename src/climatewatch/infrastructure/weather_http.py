@@ -4,6 +4,7 @@ import json
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import UTC
 from http.client import HTTPException, HTTPResponse, IncompleteRead
 from typing import Any
 
@@ -145,7 +146,7 @@ def _retry_after_seconds(value: str | None) -> float | None:
     """Interpreta Retry-After como segundos ou data HTTP."""
     if value is None:
         return None
-    from datetime import datetime, timezone
+    from datetime import datetime
     from email.utils import parsedate_to_datetime
 
     try:
@@ -154,7 +155,7 @@ def _retry_after_seconds(value: str | None) -> float | None:
         try:
             date = parsedate_to_datetime(value)
             if date.tzinfo is None:
-                date = date.replace(tzinfo=timezone.utc)
-            return max(0.0, (date - datetime.now(timezone.utc)).total_seconds())
+                date = date.replace(tzinfo=UTC)
+            return max(0.0, (date - datetime.now(UTC)).total_seconds())
         except (TypeError, ValueError, OverflowError):
             return None

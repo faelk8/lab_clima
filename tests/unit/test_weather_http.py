@@ -2,6 +2,7 @@
 
 import json
 import sys
+from datetime import UTC
 from http.client import HTTPResponse
 from io import BytesIO
 from pathlib import Path
@@ -313,7 +314,7 @@ def test_policy_passes_remaining_byte_budget_to_http_reader(tmp_path) -> None:
 
 def test_http_date_retry_after_is_parsed() -> None:
     """Lê Retry-After em formato de data HTTP."""
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
     from email.utils import format_datetime
     from urllib.error import HTTPError
 
@@ -321,7 +322,7 @@ def test_http_date_retry_after_is_parsed() -> None:
 
     from climatewatch.infrastructure.weather_http import WeatherSourceError
 
-    future = datetime.now(timezone.utc) + timedelta(seconds=6)
+    future = datetime.now(UTC) + timedelta(seconds=6)
     error = HTTPError(
         "https://example.invalid",
         429,

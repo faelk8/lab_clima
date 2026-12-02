@@ -6,12 +6,12 @@ import os
 import tempfile
 import time
 import urllib.error
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from climatewatch.infrastructure.weather_http import WeatherHttpClient, WeatherSourceError
 

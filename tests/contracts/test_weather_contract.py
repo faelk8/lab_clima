@@ -1,7 +1,7 @@
 """Testes do contrato v1 e das fixtures offline."""
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -31,7 +31,7 @@ def test_naive_time_and_invalid_values_are_rejected() -> None:
     with pytest.raises(ContractError, match="timezone"):
         WeatherRecord("x", datetime(2024, 1, 1), None, 0, None, None)
     with pytest.raises(ContractError, match="humidity"):
-        WeatherRecord("x", datetime.now(timezone.utc), None, 0, 101, None)
+        WeatherRecord("x", datetime.now(UTC), None, 0, 101, None)
 
 
 def test_local_timestamp_is_normalized_to_utc() -> None:
