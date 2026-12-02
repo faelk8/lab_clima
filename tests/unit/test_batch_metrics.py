@@ -1,0 +1,74 @@
+"""Testes das fórmulas agregadas do diagnóstico batch."""
+
+from datetime import date
+
+from climatewatch.application.batch_metrics import summarize_batches
+
+
+def test_summarize_batch_metrics_uses_documented_fields() -> None:
+    """Calcula tentativas, duração, bytes e idade histórica com campos presentes."""
+    report = summarize_batches(
+        [
+            {
+                "status": "succeeded",
+                "attempts": 2,
+                "params": {"end": "2026-11-30"},
+                "started_at": "2026-12-01T10:00:00+00:00",
+                "completed_at": "2026-12-01T10:00:03+00:00",
+                "byte_count": 42,
+                "execution_metrics": {
+                    "http_attempts": 3,
+                    "http_retries": 1,
+                    "response_bytes": 40,
+                },
+            },
+            {
+                "status": "failed",
+                "attempts": 1,
+                "params": {"end": "2026-12-02"},
+            },
+        ],
+        as_of=date(2026, 12, 2),
+    )
+
+    assert report["batch_count"] == 2
+    assert report["status_counts"] == {"failed": 1, "succeeded": 1}
+    assert report["batch_attempts"] == 3
+    assert report["batch_retries"] == 1
+    assert report["http_attempts"] == 3
+    assert report["http_retries"] == 1
+    assert report["response_bytes"] == {
+        "count": 1,
+        "total": 40,
+        "min": 40,
+        "mean": 40,
+        "max": 40,
+    }
+    assert report["raw_bytes"] == {
+        "count": 1,
+        "total": 42,
+        "min": 42,
+        "mean": 42,
+        "max": 42,
+    }
+    assert report["execution_duration_seconds"]["total"] == 3
+    assert report["backfill_age_days"]["mean"] == 1
+    assert "não atraso operacional" in report["definitions"]["backfill_age_days"]
+    assert "não registra horário de publicação" in report["definitions"]["operational_delay"]
+
+
+def test_summarize_missing_metadata_keeps_measurements_unknown(tmp_path) -> None:
+    """Dados antigos sem métricas não recebem valores estimados ou zeros artificiais."""
+    report = summarize_batches(
+        [{"status": "running", "params": {}, "raw_path": str(tmp_path / "missing.json")}],
+        as_of=date(2026, 12, 2),
+    )
+
+    assert report["batch_attempts"] == 0
+    assert report["http_attempts"] == 0
+    assert report["batches_with_http_metrics"] == 0
+    assert report["response_bytes"]["count"] == 0
+    assert report["response_bytes"]["total"] is None
+    assert report["raw_bytes"]["total"] is None
+    assert report["execution_duration_seconds"]["total"] is None
+    assert report["backfill_age_days"]["total"] is None

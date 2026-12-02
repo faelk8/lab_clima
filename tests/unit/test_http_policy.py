@@ -56,6 +56,8 @@ def test_retry_after_429_then_success(tmp_path: Path) -> None:
     policy = CachedWeatherClient(fake, tmp_path, sleeper=waits.append)
     assert policy.fetch(**params())[0] == b"ok"
     assert waits == [3.5]
+    assert policy.requests_made == 2
+    assert policy.retries_made == 1
 
 
 def test_server_error_retries_but_client_error_does_not(tmp_path: Path) -> None:
@@ -64,6 +66,7 @@ def test_server_error_retries_but_client_error_does_not(tmp_path: Path) -> None:
     policy = CachedWeatherClient(server, tmp_path, sleeper=lambda _: None)
     assert policy.fetch(**params())[0] == b"ok"
     assert server.calls == 2
+    assert policy.retries_made == 1
     client = FakeClient([WeatherSourceError("bad request", 400)])
     with pytest.raises(WeatherSourceError):
         CachedWeatherClient(client, tmp_path / "other").fetch(**params())

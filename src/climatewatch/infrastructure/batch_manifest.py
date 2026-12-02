@@ -116,6 +116,16 @@ class BatchManifest:
             batches[batch_id] = entry
         return entry
 
+    def record_execution_metrics(self, batch_id: str, metrics: dict[str, Any]) -> None:
+        """Registra somente medições observadas na execução corrente do lote."""
+        with self._locked() as batches:
+            entry = batches.get(batch_id)
+            if not entry or entry["status"] not in {"running", "failed"}:
+                raise ValueError(f"lote {batch_id} não está running ou failed")
+            entry["execution_metrics"] = metrics
+            entry["updated_at"] = self._now()
+            batches[batch_id] = entry
+
     def entries(self, statuses: set[str] | None = None) -> list[dict[str, Any]]:
         """Lista lotes em ordem estável, opcionalmente filtrados por estado."""
         with self._locked() as batches:

@@ -59,6 +59,7 @@ class CachedWeatherClient:
         self.clock = clock
         self.sleeper = sleeper
         self.requests_made = 0
+        self.retries_made = 0
 
     def fetch(self, *, bypass_cache: bool = False, **params: Any) -> tuple[bytes, dict[str, Any]]:
         """Usa cache válido; em miss, faz retry para timeout, 429 e 5xx."""
@@ -103,6 +104,7 @@ class CachedWeatherClient:
                 if status is not None and status != 429 and status < 500:
                     raise
                 if attempt + 1 < self.max_attempts:
+                    self.retries_made += 1
                     delay = getattr(exc, "retry_after", None)
                     self.sleeper(delay if delay is not None else self.base_delay * 2**attempt)
         if last_error:

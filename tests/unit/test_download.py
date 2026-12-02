@@ -7,6 +7,7 @@ import pytest
 
 from climatewatch.application.download import download_weather
 from climatewatch.domain.weather import Location
+from climatewatch.infrastructure.batch_manifest import BatchManifest
 from climatewatch.infrastructure.http_policy import CachedWeatherClient
 
 
@@ -24,11 +25,23 @@ class Client:
 def test_download_offline_persists_raw(tmp_path: Path) -> None:
     """Confere integração do caso de uso com persistência raw."""
     location = Location("x", "X", 0, 0, "UTC")
+    manifest = BatchManifest(tmp_path / "state" / "batches.json")
     result = download_weather(
-        location, "2024-01-01", "2024-01-01", ["precipitation"], tmp_path, Client()
+        location,
+        "2024-01-01",
+        "2024-01-01",
+        ["precipitation"],
+        tmp_path,
+        Client(),
+        manifest=manifest,
     )
     assert result["source"] == "open-meteo"
     assert Path(result["raw_path"]).exists()
+    state = json.loads(manifest.path.read_text())
+    metrics = next(iter(state.values()))["execution_metrics"]
+    assert metrics["http_attempts"] == 1
+    assert metrics["http_retries"] == 0
+    assert metrics["response_bytes"] == Path(result["raw_path"]).stat().st_size
 
 
 def test_download_rejects_bad_inputs_before_http(tmp_path: Path) -> None:

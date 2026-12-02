@@ -69,6 +69,11 @@ def download_weather(
             # Raw ausente invalida o replay concluído; force também ignora cache antigo.
             _, entry = batch_manifest.begin(params, force=True, _claimed=True)
         try:
+            request_start = (
+                http.requests_made if isinstance(http, CachedWeatherClient) else None
+            )
+            retry_start = http.retries_made if isinstance(http, CachedWeatherClient) else None
+            byte_start = http.bytes_downloaded if isinstance(http, CachedWeatherClient) else None
             try:
                 body, response = http.fetch(
                     latitude=location.latitude,
@@ -96,6 +101,19 @@ def download_weather(
                     ).save(raw, str(source_error))
                     batch_manifest.fail(batch_id, str(source_error), str(quarantine_path), raw)
                 raise
+            finally:
+                if isinstance(http, CachedWeatherClient):
+                    assert request_start is not None
+                    assert retry_start is not None
+                    assert byte_start is not None
+                    batch_manifest.record_execution_metrics(
+                        batch_id,
+                        {
+                            "http_attempts": http.requests_made - request_start,
+                            "http_retries": http.retries_made - retry_start,
+                            "response_bytes": http.bytes_downloaded - byte_start,
+                        },
+                    )
             raw = RawStore(output).save(
                 body, {"source": "open-meteo", **params, "batch_id": batch_id, **response}
             )
