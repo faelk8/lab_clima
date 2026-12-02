@@ -4,7 +4,7 @@ import json
 import urllib.error
 import urllib.parse
 import urllib.request
-from http.client import IncompleteRead
+from http.client import HTTPException, HTTPResponse, IncompleteRead
 from typing import Any
 
 
@@ -79,14 +79,7 @@ class WeatherHttpClient:
                 content_length = response.headers.get("Content-Length")
                 if content_length and int(content_length) > response_limit:
                     raise WeatherSourceError("resposta excede limite de bytes", response.status)
-                try:
-                    body = response.read(response_limit + 1)
-                except IncompleteRead as exc:
-                    raise WeatherSourceError(
-                        "leitura da resposta incompleta",
-                        response.status,
-                        bytes_read=_incomplete_body_size(exc, getattr(response, "chunk_left", 0)),
-                    ) from exc
+                body = _read_bounded_body(response, response_limit + 1)
                 if len(body) > response_limit:
                     raise WeatherSourceError(
                         "resposta excede limite de bytes", response.status, body=body
@@ -117,14 +110,35 @@ class WeatherHttpClient:
             raise WeatherSourceError(f"falha consultando origem climática: {exc}") from exc
 
 
-def _incomplete_body_size(error: IncompleteRead, chunk_left: int | None) -> int:
-    """Inclui payload parcial do chunk e exclui seu delimitador HTTP."""
-    size = len(error.partial)
-    cause = error.__cause__
-    # No Python 3.12, chunk_left é zero enquanto HTTPResponse descarta o CRLF.
-    if chunk_left and isinstance(cause, IncompleteRead):
-        size += len(cause.partial)
-    return size
+def _read_bounded_body(response: HTTPResponse, limit: int) -> bytes:
+    """Coleta payload por leituras curtas para preservar a medição em falhas."""
+    body = bytearray()
+    try:
+        if not isinstance(response, HTTPResponse):
+            return response.read(limit)
+        while len(body) < limit:
+            chunk = response.read1(min(64 * 1024, limit - len(body)))
+            if not chunk:
+                break
+            body.extend(chunk)
+    except IncompleteRead as exc:
+        # HTTPResponse.read1 já devolve cada trecho de payload. Uma exceção
+        # durante a leitura do próximo delimitador pode conter bytes de framing.
+        partial_size = 0 if isinstance(response, HTTPResponse) else len(exc.partial)
+        raise WeatherSourceError(
+            "leitura da resposta incompleta",
+            response.status,
+            bytes_read=len(body) + partial_size,
+        ) from exc
+    except TimeoutError as exc:
+        raise WeatherSourceError(
+            "tempo limite ao ler a resposta climática", bytes_read=len(body)
+        ) from exc
+    except (HTTPException, OSError) as exc:
+        raise WeatherSourceError(
+            "falha ao ler a resposta climática", response.status, bytes_read=len(body)
+        ) from exc
+    return bytes(body)
 
 
 def _retry_after_seconds(value: str | None) -> float | None:

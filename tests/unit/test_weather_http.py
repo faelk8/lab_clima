@@ -124,6 +124,38 @@ def test_truncated_response_counts_partial_read_toward_budget(
     assert not output.exists()
 
 
+def test_body_timeout_preserves_bytes_and_retries(tmp_path: Path) -> None:
+    """A tentativa que expira após um chunk mantém seus bytes na soma."""
+
+    class TimeoutStream(BytesIO):
+        reads = 0
+
+        def read1(self, size: int = -1) -> bytes:
+            self.reads += 1
+            if self.reads == 2:
+                raise TimeoutError("stream interrompido")
+            return super().read1(size)
+
+    class TimeoutSocket:
+        def makefile(self, mode: str) -> BytesIO:
+            return TimeoutStream(
+                b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+                b"3\r\nabc\r\n4\r\ndefg\r\n0\r\n\r\n"
+            )
+
+    timed_out = HTTPResponse(TimeoutSocket())
+    timed_out.begin()
+    policy = CachedWeatherClient(WeatherHttpClient(), tmp_path / "cache", sleeper=lambda _: None)
+    with patch("urllib.request.urlopen", side_effect=[timed_out, Response()]):
+        body, _ = policy.fetch(
+            latitude=1, longitude=2, start="2024-01-01", end="2024-01-01",
+            variables=["precipitation"], timezone_name="UTC",
+        )
+    assert policy.requests_made == 2
+    assert policy.retries_made == 1
+    assert policy.bytes_downloaded == len(body) + 3
+
+
 def test_http_builds_query_and_returns_bytes() -> None:
     """Confere URL parametrizada e bytes preservados."""
     with patch("urllib.request.urlopen", return_value=Response()) as open_url:
