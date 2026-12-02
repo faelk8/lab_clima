@@ -1,0 +1,9 @@
+flowchart LR
+  raw[raw JSON e sidecar] --> bronze[bronze_raw]
+  bronze --> expanded[silver_expanded]
+  expanded --> quality[silver_quality]
+  quality --> accepted[silver_observations]
+  quality --> rejected[silver_rejected]
+  accepted --> daily[gold_daily]
+  accepted --> indicators[gold_indicators]
+  daily --> ranking[gold_daily_ranking]

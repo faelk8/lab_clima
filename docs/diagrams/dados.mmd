@@ -1,0 +1,16 @@
+flowchart LR
+  api[API consultada explicitamente] --> client[Weather HTTP]
+  client --> usecase[Download e política batch]
+  usecase --> raw[(JSON raw + manifesto SHA-256)]
+  raw --> bronze[bronze_raw]
+  bronze --> expanded[silver_expanded]
+  expanded --> quality[silver_quality]
+  quality --> accepted[silver_observations]
+  quality --> rejected[silver_rejected]
+  accepted --> daily[gold_daily]
+  accepted --> indicators[gold_indicators]
+  daily --> ranking[gold_daily_ranking]
+  daily --> reader[GoldReader]
+  indicators --> reader
+  ranking --> reader
+  reader --> dashboard[Dashboard]

@@ -1,0 +1,31 @@
+flowchart TB
+  subgraph host[Host local]
+    cli[interfaces.cli]
+    dashboard[interfaces.dashboard]
+    config[config/locations.json]
+    raw[(data/raw + manifests)]
+    catalog[(data/warehouse)]
+  end
+  subgraph python[Pacote climatewatch]
+    interface[interfaces]
+    application[application: coleta, retomada, consultas]
+    domain[domain: contratos e regras]
+    infrastructure[infrastructure: HTTP, raw, manifestos e Gold]
+    interface --> application
+    application --> domain
+    application --> infrastructure
+  end
+  cli --> interface
+  dashboard --> interface
+  infrastructure --> raw
+  subgraph container[Docker Compose — comandos SDP]
+    java[Java 17 + PySpark 4.1 / SDP]
+    pipeline[spark-pipeline.yml]
+    java --> pipeline
+  end
+  raw --> java
+  java -->|materializa| catalog
+  infrastructure -->|consulta Gold| catalog
+  catalog --> dashboard
+  config --> cli
+  config --> dashboard

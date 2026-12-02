@@ -1,0 +1,12 @@
+flowchart LR
+  pessoa[Pessoa estudando] --> cli[CLI de coleta explícita]
+  cli -->|HTTP quando solicitada| api[Open-Meteo]
+  cli -->|JSON raw + manifesto| raw[(data/raw)]
+  config[(config local)] --> cli
+  pessoa -->|dry-run / run| compose[Docker Compose]
+  compose -->|lê raw e configuração| raw
+  compose --> sdp[Spark SDP]
+  sdp -->|Bronze / Silver / Gold| warehouse[(data/warehouse)]
+  warehouse --> dashboard[Dashboard local]
+  config --> dashboard
+  pessoa -->|browser localhost| dashboard

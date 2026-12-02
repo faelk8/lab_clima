@@ -80,6 +80,10 @@ docker compose run --build --rm climatewatch \
 
 O relatório inclui contagens por estado, tentativas e retries de lote, tentativas e retries HTTP observados, bytes conhecidos, duração observável e idade de backfill em dias. As fórmulas acompanham o JSON. Manifestos antigos sem esses campos permanecem sem medição; bytes podem ser recuperados do raw somente quando o arquivo ainda existe. A idade de backfill compara a data final inclusiva solicitada com a data UTC do relatório e não mede atraso operacional. Para atraso operacional seria necessário registrar uma agenda ou horário de publicação da fonte, que não faz parte deste laboratório.
 
+A duração de uma falha explícita é registrada em `failed_execution_duration_seconds` enquanto o lote estiver em estado de falha. Uma nova tentativa substitui os horários da tentativa anterior. A duração de uma interrupção abrupta ou de um lote antigo sem horário de término permanece desconhecida.
+
+`response_bytes` mede o corpo lido pela aplicação. Uma medição de tráfego total exigiria instrumentação no transporte.
+
 As chamadas HTTP e os bytes recebidos acumulam as medições disponíveis das execuções de cada lote, inclusive após refresh. Os bytes raw descrevem o arquivo atualmente referenciado pelo manifesto. A consulta do relatório apenas lê o manifesto.
 
 Para lotes legados com falha, o relatório usa o tamanho do arquivo disponível. O contador desse manifesto pode ter vindo de um raw anterior. As novas gravações associam o tamanho ao hash do raw que o originou.
@@ -101,9 +105,11 @@ O processo garante idempotência de arquivos com conteúdo igual, não exactly-o
 ## Reprocessar Bronze, Silver e Gold
 
 ```bash
-docker compose run --build --rm climatewatch spark-pipelines dry-run --spec /app/spark-pipeline.yml
-docker compose run --build --rm climatewatch spark-pipelines run --spec /app/spark-pipeline.yml
+make sdp-dry-run
+make sdp-run
 ```
+
+Os alvos inicializam o schema Hive `climatewatch_f3` com `CREATE DATABASE IF NOT EXISTS`. Ao chamar o CLI Spark diretamente em uma instalação vazia, execute `make sdp-init` primeiro. Execute as etapas em sequência para evitar acessar o metastore Derby por dois contêineres ao mesmo tempo.
 
 O catálogo Hive e os dados do SDP persistem em `data/warehouse/f3` e `data/warehouse/sdp`. Preserve esses diretórios durante recuperação. O `run` relê os objetos raw com sidecar, aplica rejeições em `silver_rejected`, resolve revisões por instante de ingestão e recalcula Gold. Examine flags de qualidade antes de tentar corrigir a origem. Uma falha de schema ou de execução não deve levar à remoção dos objetos raw; corrija o dado ou transformação, valide com `dry-run` e repita `run`. O teste opt-in `CLIMATEWATCH_F3_REPLAY=1 poetry run pytest -q tests/integration/test_pipeline_replay.py` verifica replay e correção histórica.
 
@@ -138,3 +144,7 @@ poetry run pytest -q tests/contracts/test_architecture.py
 ```
 
 O primeiro comando constrói uma imagem com os arquivos de código e configuração do teste, usa contêineres com `--network none` e cria um volume Docker vazio e exclusivo. A construção inicial pode precisar baixar dependências. A ingestão usa uma fixture sintética de 24 horas, o pipeline roda duas vezes e a consulta do painel usa somente o loopback dentro do contêiner. O teste espera uma linha Bronze, 24 observações Silver, uma linha Gold diária e 24 indicadores Gold. No painel, espera 24,0 mm de chuva, 20,0 °C de temperatura média e cobertura de 24/24 horas. O segundo comando verifica os imports do domínio sem iniciar Docker.
+
+## Arquivos de ambiente e dependências
+
+Use o arquivo local `.env` para configurar UID/GID. Antes de um commit, confira `git diff --cached --name-only` e mantenha arquivos de ambiente pessoais fora da seleção. O contexto Docker usa uma lista explícita de entradas. O Dockerfile fixa o digest Python e a versão do Poetry. O pacote Java continua vindo dos repositórios Debian no momento da construção.

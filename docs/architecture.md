@@ -4,95 +4,31 @@ O ClimateWatch é um laboratório local, executado por comandos explícitos. A C
 
 ## Contexto
 
-```mermaid
-flowchart LR
-  pessoa[Pessoa estudando] --> cli[CLI de coleta explícita]
-  cli -->|HTTP quando solicitada| api[Open-Meteo]
-  cli -->|JSON raw + manifesto| raw[(data/raw)]
-  config[(config local)] --> cli
-  pessoa -->|dry-run / run| compose[Docker Compose]
-  compose -->|lê raw e configuração| raw
-  compose --> sdp[Spark SDP]
-  sdp -->|Bronze / Silver / Gold| warehouse[(data/warehouse)]
-  warehouse --> dashboard[Dashboard local]
-  config --> dashboard
-  pessoa -->|browser localhost| dashboard
-```
+![Pessoa, API Open-Meteo, Docker, pipeline e dashboard](diagrams/contexto.svg)
+
+[Texto Mermaid](diagrams/contexto.mmd)
 
 ## Componentes
 
-```mermaid
-flowchart TB
-  subgraph host[Host local]
-    cli[interfaces.cli]
-    dashboard[interfaces.dashboard]
-    config[config/locations.json]
-    raw[(data/raw + manifests)]
-    catalog[(data/warehouse)]
-  end
-  subgraph python[Pacote climatewatch]
-    interface[interfaces]
-    application[application: coleta, retomada, consultas]
-    domain[domain: contratos e regras]
-    infrastructure[infrastructure: HTTP, raw, manifestos e Gold]
-    interface --> application
-    application --> domain
-    application --> infrastructure
-  end
-  cli --> interface
-  dashboard --> interface
-  infrastructure --> raw
-  subgraph container[Docker Compose — comandos SDP]
-    java[Java 17 + PySpark 4.1 / SDP]
-    pipeline[spark-pipeline.yml]
-    java --> pipeline
-  end
-  raw --> java
-  java -->|materializa| catalog
-  infrastructure -->|consulta Gold| catalog
-  catalog --> dashboard
-  config --> cli
-  config --> dashboard
-```
+![Camadas Python e componentes Docker](diagrams/componentes.svg)
+
+[Texto Mermaid](diagrams/componentes.mmd)
 
 As setas resumem dependências observadas no código. Os componentes de aplicação e domínio não importam a interface web nem fazem inicialização automática de Spark. A coleta HTTP é uma ação separada; a execução SDP pode ser repetida sobre os mesmos objetos locais.
 
 ## Caminho dos dados
 
-```mermaid
-flowchart LR
-  api[API consultada explicitamente] --> client[Weather HTTP]
-  client --> usecase[Download e política batch]
-  usecase --> raw[(JSON raw + manifesto SHA-256)]
-  raw --> bronze[bronze_raw]
-  bronze --> expanded[silver_expanded]
-  expanded --> quality[silver_quality]
-  quality --> accepted[silver_observations]
-  quality --> rejected[silver_rejected]
-  accepted --> daily[gold_daily]
-  accepted --> indicators[gold_indicators]
-  daily --> ranking[gold_daily_ranking]
-  daily --> reader[GoldReader]
-  indicators --> reader
-  ranking --> reader
-  reader --> dashboard[Dashboard]
-```
+![Fluxo da API até o dashboard](diagrams/dados.svg)
+
+[Texto Mermaid](diagrams/dados.mmd)
 
 O catálogo do SDP materializa oito visões no `spark_catalog.climatewatch_f3`. `dry-run` valida o grafo; `run` grava no armazenamento local persistente. O mesmo grafo pode ser reexecutado para incorporar correções presentes nos objetos raw.
 
 ## DAG Bronze, Silver e Gold
 
-```mermaid
-flowchart LR
-  raw[raw JSON e sidecar] --> bronze[bronze_raw]
-  bronze --> expanded[silver_expanded]
-  expanded --> quality[silver_quality]
-  quality --> accepted[silver_observations]
-  quality --> rejected[silver_rejected]
-  accepted --> daily[gold_daily]
-  accepted --> indicators[gold_indicators]
-  daily --> ranking[gold_daily_ranking]
-```
+![Dependências entre Bronze, Silver e Gold](diagrams/dag.svg)
+
+[Texto Mermaid](diagrams/dag.mmd)
 
 ## Contratos das camadas
 

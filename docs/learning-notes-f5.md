@@ -3,8 +3,7 @@
 ## Documentação gerada a partir das fontes
 
 Sphinx organiza os guias Markdown existentes sem exigir que eles sejam
-reescritos em reStructuredText. MyST mantém a sintaxe Markdown e a extensão
-Mermaid renderiza os diagramas de arquitetura no HTML. `autodoc` importa
+reescritos em reStructuredText. MyST mantém a sintaxe Markdown e os diagramas de arquitetura usam SVGs locais gerados a partir das fontes Mermaid. `autodoc` importa
 módulos do domínio e da aplicação para gerar a referência junto das docstrings,
 por isso a API documentada deve continuar leve e sem efeitos colaterais na
 importação.
