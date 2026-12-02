@@ -13,6 +13,7 @@ pyspark = {version = "4.1.0", extras = ["pipelines"]}
 pytest = "^8.3"
 ruff = "^0.8"
 mypy = "^1.13"
+pytest-cov = "^7.1.0"
 
 [tool.poetry.scripts]
 climatewatch-download = "climatewatch.interfaces.cli:main"
