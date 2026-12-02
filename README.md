@@ -41,6 +41,8 @@ make coverage
 
 O [portal de documentação](docs/index.rst) organiza guias, contratos, ADRs e referência da API. Para gerar HTML localmente, instale o grupo documental isolado com `python -m pip install -r docs/requirements-documentation.txt` e execute `make docs`; o alvo confere links, docstrings e os rascunhos sociais antes do build estrito. O resultado fica em `/tmp/climatewatch-sphinx`.
 
+O [registro de mudanças](CHANGELOG-lab-clima.md) e o [resumo final do plano](docs/plan-f5.md) distinguem o que foi validado localmente dos gates ainda pendentes.
+
 ## Pipeline SDP
 
 ```bash
