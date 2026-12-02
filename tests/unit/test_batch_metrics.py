@@ -1,8 +1,10 @@
 """Testes das fórmulas agregadas do diagnóstico batch."""
 
 from datetime import date
+from pathlib import Path
 
 from climatewatch.application.batch_metrics import summarize_batches
+from climatewatch.infrastructure.batch_manifest import BatchManifest
 
 
 def test_summarize_batch_metrics_uses_documented_fields() -> None:
@@ -57,18 +59,31 @@ def test_summarize_batch_metrics_uses_documented_fields() -> None:
     assert "não registra horário de publicação" in report["definitions"]["operational_delay"]
 
 
-def test_summarize_missing_metadata_keeps_measurements_unknown(tmp_path) -> None:
+def test_summarize_missing_metadata_keeps_measurements_unknown(tmp_path: Path) -> None:
     """Dados antigos sem métricas não recebem valores estimados ou zeros artificiais."""
     report = summarize_batches(
         [{"status": "running", "params": {}, "raw_path": str(tmp_path / "missing.json")}],
         as_of=date(2026, 12, 2),
     )
 
-    assert report["batch_attempts"] == 0
-    assert report["http_attempts"] == 0
+    assert report["batch_attempts"] is None
+    assert report["http_attempts"] is None
     assert report["batches_with_http_metrics"] == 0
     assert report["response_bytes"]["count"] == 0
     assert report["response_bytes"]["total"] is None
     assert report["raw_bytes"]["total"] is None
     assert report["execution_duration_seconds"]["total"] is None
     assert report["backfill_age_days"]["total"] is None
+
+
+def test_missing_manifest_snapshot_does_not_create_files(tmp_path: Path) -> None:
+    """Diagnóstico de manifesto ausente não cria o diretório de estado."""
+    path = tmp_path / "state" / "batches.json"
+    assert BatchManifest(path).snapshot() == []
+    assert not path.parent.exists()
+
+
+def test_raw_directory_size_is_not_a_payload_measurement(tmp_path: Path) -> None:
+    """A recuperação de tamanho de raw exige um arquivo regular."""
+    report = summarize_batches([{"status": "failed", "raw_path": str(tmp_path)}])
+    assert report["raw_bytes"]["total"] is None

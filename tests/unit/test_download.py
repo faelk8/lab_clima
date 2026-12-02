@@ -223,3 +223,8 @@ def test_failed_force_refresh_remains_pending_until_resume_fetches_new_source(
         results[0]["sha256"],
     ]
     assert transport.calls == 5
+    assert state["execution_metrics"] == {
+        "http_attempts": 5,
+        "http_retries": 2,
+        "response_bytes": original["byte_count"] + results[0]["byte_count"],
+    }

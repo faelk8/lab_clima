@@ -83,6 +83,8 @@ class CachedWeatherClient:
             if self.requests_made >= self.max_requests:
                 raise RequestBudgetExceeded(f"limite de {self.max_requests} requests atingido")
             self.requests_made += 1
+            if attempt > 0:
+                self.retries_made += 1
             response_limit = min(self.max_response_bytes, remaining_bytes)
             try:
                 body, metadata = self.client.fetch(**params, max_response_bytes=response_limit)
@@ -104,7 +106,6 @@ class CachedWeatherClient:
                 if status is not None and status != 429 and status < 500:
                     raise
                 if attempt + 1 < self.max_attempts:
-                    self.retries_made += 1
                     delay = getattr(exc, "retry_after", None)
                     self.sleeper(delay if delay is not None else self.base_delay * 2**attempt)
         if last_error:

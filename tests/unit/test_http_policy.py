@@ -82,6 +82,7 @@ def test_request_budget_blocks_extra_attempts(tmp_path: Path) -> None:
     with pytest.raises(RequestBudgetExceeded):
         policy.fetch(**params())
     assert fake.calls == 1
+    assert policy.retries_made == 0
     with pytest.raises(RequestBudgetExceeded):
         policy.fetch(**params())
 

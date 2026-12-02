@@ -3,6 +3,7 @@
 from collections import Counter
 from datetime import date, datetime, timezone
 from pathlib import Path
+from stat import S_ISREG
 from statistics import mean
 from typing import Any
 
@@ -23,7 +24,12 @@ def summarize_batches(
     for entry in entries:
         started = _timestamp(entry.get("started_at"))
         completed = _timestamp(entry.get("completed_at"))
-        if started is not None and completed is not None and completed >= started:
+        if (
+            entry.get("status") == "succeeded"
+            and started is not None
+            and completed is not None
+            and completed >= started
+        ):
             durations.append((completed - started).total_seconds())
 
         params = entry.get("params")
@@ -39,7 +45,9 @@ def summarize_batches(
             raw_path = entry.get("raw_path")
             if isinstance(raw_path, str):
                 try:
-                    raw_byte_counts.append(Path(raw_path).stat().st_size)
+                    raw_info = Path(raw_path).stat()
+                    if S_ISREG(raw_info.st_mode):
+                        raw_byte_counts.append(raw_info.st_size)
                 except OSError:
                     pass
 
@@ -67,10 +75,14 @@ def summarize_batches(
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "batch_count": len(entries),
         "status_counts": dict(sorted(status_counts.items())),
-        "batch_attempts": sum(known_app_attempts),
-        "batch_retries": sum(max(attempts - 1, 0) for attempts in known_app_attempts),
-        "http_attempts": sum(http_attempts),
-        "http_retries": sum(http_retries),
+        "batch_attempts": sum(known_app_attempts) if known_app_attempts else None,
+        "batch_retries": (
+            sum(max(attempts - 1, 0) for attempts in known_app_attempts)
+            if known_app_attempts
+            else None
+        ),
+        "http_attempts": sum(http_attempts) if http_attempts else None,
+        "http_retries": sum(http_retries) if http_retries else None,
         "batches_with_http_metrics": known_http_entries,
         "response_bytes": _summary(response_byte_counts),
         "raw_bytes": _summary(raw_byte_counts),
@@ -79,14 +91,14 @@ def summarize_batches(
         "definitions": {
             "batch_attempts": "Soma de attempts persistido por lote.",
             "batch_retries": "Soma de max(attempts - 1, 0); repetição do lote, não retry HTTP.",
-            "http_attempts": "Tentativas de transporte observadas pela CachedWeatherClient.",
-            "http_retries": "Retries HTTP observados antes de nova tentativa de transporte.",
+            "http_attempts": "Tentativas de transporte observadas em todas as execuções medidas.",
+            "http_retries": "Chamadas HTTP adicionais efetivamente iniciadas pela política.",
             "response_bytes": (
                 "Bytes recebidos e contados pela política HTTP durante as tentativas observadas."
             ),
             "raw_bytes": "Soma de byte_count persistido ou tamanho do raw ainda disponível.",
             "execution_duration_seconds": (
-                "completed_at - started_at quando ambos existem e são válidos."
+                "completed_at - started_at para lotes concluídos com timestamps válidos."
             ),
             "backfill_age_days": (
                 "Dias de calendário entre a data final inclusiva solicitada e a data do "

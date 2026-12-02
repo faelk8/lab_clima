@@ -53,13 +53,23 @@ def test_manifest_replay_and_content_revision(tmp_path: Path) -> None:
     params = {"location_id": "x", "start": "2024-01-01"}
     batch_id, entry = store.begin(params)
     assert entry["status"] == "running"
-    store.succeed(batch_id, {"sha256": "a", "raw_path": "/raw/a", "ingested_at": "t1"})
+    store.succeed(
+        batch_id, {"sha256": "a", "raw_path": "/raw/a", "ingested_at": "t1", "byte_count": 70}
+    )
     _, completed = store.begin(params)
     assert completed["status"] == "succeeded"
     assert len(completed["versions"]) == 1
     store.begin(params, force=True)
     store.succeed(batch_id, {"sha256": "b", "raw_path": "/raw/b", "ingested_at": "t2"})
     assert [v["sha256"] for v in store.entries()[0]["versions"]] == ["a", "b"]
+    assert store.snapshot()[0]["byte_count"] is None
+    store.begin(params, force=True)
+    store.fail(
+        batch_id,
+        "contrato inválido",
+        raw_manifest={"sha256": "c", "raw_path": "/raw/c", "byte_count": 14},
+    )
+    assert store.snapshot()[0]["byte_count"] == 14
 
 
 def test_manifest_failure_can_resume_and_invalid_transition_fails(tmp_path: Path) -> None:

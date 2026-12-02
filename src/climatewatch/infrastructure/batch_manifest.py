@@ -88,7 +88,7 @@ class BatchManifest:
                 status="succeeded",
                 sha256=digest,
                 raw_path=manifest["raw_path"],
-                byte_count=manifest.get("byte_count", 0),
+                byte_count=manifest.get("byte_count"),
                 completed_at=self._now(),
                 updated_at=self._now(),
                 error=None,
@@ -113,16 +113,20 @@ class BatchManifest:
             if raw_manifest:
                 entry["raw_path"] = raw_manifest["raw_path"]
                 entry["sha256"] = raw_manifest["sha256"]
+                entry["byte_count"] = raw_manifest.get("byte_count")
             batches[batch_id] = entry
         return entry
 
-    def record_execution_metrics(self, batch_id: str, metrics: dict[str, Any]) -> None:
-        """Registra somente medições observadas na execução corrente do lote."""
+    def record_execution_metrics(self, batch_id: str, metrics: dict[str, int]) -> None:
+        """Acumula medições observadas das execuções do lote."""
         with self._locked() as batches:
             entry = batches.get(batch_id)
             if not entry or entry["status"] not in {"running", "failed"}:
                 raise ValueError(f"lote {batch_id} não está running ou failed")
-            entry["execution_metrics"] = metrics
+            previous = entry.get("execution_metrics", {})
+            entry["execution_metrics"] = {
+                name: previous.get(name, 0) + value for name, value in metrics.items()
+            }
             entry["updated_at"] = self._now()
             batches[batch_id] = entry
 
@@ -134,6 +138,14 @@ class BatchManifest:
             (item for item in values if statuses is None or item["status"] in statuses),
             key=lambda item: item["batch_id"],
         )
+
+    def snapshot(self) -> list[dict[str, Any]]:
+        """Lê a versão publicada atomicamente, sem criar arquivos ou locks."""
+        try:
+            batches = json.loads(self.path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return []
+        return [batches[key] for key in sorted(batches)]
 
     @staticmethod
     def _require_running(batches: dict[str, Any], batch_id: str) -> dict[str, Any]:
