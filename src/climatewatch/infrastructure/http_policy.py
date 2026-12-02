@@ -6,6 +6,9 @@ import os
 import tempfile
 import time
 import urllib.error
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
@@ -28,6 +31,12 @@ class FetchMetrics:
     http_attempts: int = 0
     http_retries: int = 0
     response_bytes: int = 0
+    observed: bool = False
+
+
+_active_fetch: ContextVar[tuple["CachedWeatherClient", FetchMetrics] | None] = ContextVar(
+    "active_fetch", default=None
+)
 
 
 class CachedWeatherClient:
@@ -71,14 +80,21 @@ class CachedWeatherClient:
         self.requests_made = 0
         self.retries_made = 0
 
-    def fetch(
-        self,
-        *,
-        bypass_cache: bool = False,
-        metrics: FetchMetrics | None = None,
-        **params: Any,
-    ) -> tuple[bytes, dict[str, Any]]:
+    @contextmanager
+    def capture_metrics(self, metrics: FetchMetrics) -> Iterator[None]:
+        """Vincula a medição à chamada atual sem alterar os parâmetros do transporte."""
+        token = _active_fetch.set((self, metrics))
+        try:
+            yield
+        finally:
+            _active_fetch.reset(token)
+
+    def fetch(self, *, bypass_cache: bool = False, **params: Any) -> tuple[bytes, dict[str, Any]]:
         """Usa cache válido; em miss, faz retry para timeout, 429 e 5xx."""
+        active = _active_fetch.get()
+        metrics = active[1] if active is not None and active[0] is self else None
+        if metrics is not None:
+            metrics.observed = True
         canonical = json.dumps(params, sort_keys=True, separators=(",", ":"))
         key = hashlib.sha256(canonical.encode()).hexdigest()
         cache_path = self.cache_dir / f"{key}.json"

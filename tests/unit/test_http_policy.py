@@ -120,11 +120,14 @@ def test_shared_policy_keeps_fetch_metrics_separate(tmp_path: Path) -> None:
     policy = CachedWeatherClient(ConcurrentClient(), tmp_path)
     first = FetchMetrics()
     second = FetchMetrics()
+
+    def measured_fetch(metrics: FetchMetrics, start: str) -> bytes:
+        with policy.capture_metrics(metrics):
+            return policy.fetch(**{**params(), "start": start})[0]
+
     with ThreadPoolExecutor(max_workers=2) as executor:
-        first_call = executor.submit(policy.fetch, metrics=first, **params())
-        second_call = executor.submit(
-            policy.fetch, metrics=second, **{**params(), "start": "2024-01-02"}
-        )
-        assert first_call.result()[0] != second_call.result()[0]
-    assert first == second == FetchMetrics(http_attempts=1, response_bytes=10)
+        first_call = executor.submit(measured_fetch, first, "2024-01-01")
+        second_call = executor.submit(measured_fetch, second, "2024-01-02")
+        assert first_call.result() != second_call.result()
+    assert first == second == FetchMetrics(http_attempts=1, response_bytes=10, observed=True)
     assert policy.requests_made == 2

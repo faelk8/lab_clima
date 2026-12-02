@@ -44,6 +44,28 @@ def test_download_offline_persists_raw(tmp_path: Path) -> None:
     assert metrics["response_bytes"] == Path(result["raw_path"]).stat().st_size
 
 
+def test_download_preserves_params_for_injected_policy(tmp_path: Path) -> None:
+    """Uma política que serializa filtros continua recebendo somente parâmetros da consulta."""
+
+    class SerializingPolicy(CachedWeatherClient):
+        def fetch(self, *, bypass_cache=False, **params):
+            json.dumps(params)
+            return super().fetch(bypass_cache=bypass_cache, **params)
+
+    policy = SerializingPolicy(Client(), tmp_path / "cache")
+    manifest = BatchManifest(tmp_path / "batches.json")
+    download_weather(
+        Location("x", "X", 0, 0, "UTC"),
+        "2024-01-01",
+        "2024-01-01",
+        ["precipitation"],
+        tmp_path / "raw",
+        policy,
+        manifest=manifest,
+    )
+    assert manifest.snapshot()[0]["execution_metrics"]["http_attempts"] == 1
+
+
 def test_download_rejects_bad_inputs_before_http(tmp_path: Path) -> None:
     """Rejeita parâmetros inválidos antes de chamar o adapter."""
     with pytest.raises(ValueError):

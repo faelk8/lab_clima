@@ -1,7 +1,6 @@
 """Caso de uso de coleta histórica transacional por arquivo/manifesto."""
 
 import json
-from dataclasses import asdict
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -72,16 +71,16 @@ def download_weather(
         try:
             metrics = FetchMetrics()
             try:
-                body, response = http.fetch(
-                    latitude=location.latitude,
-                    longitude=location.longitude,
-                    start=start,
-                    end=end,
-                    variables=variables,
-                    timezone_name=location.timezone_name,
-                    bypass_cache=force_refresh or entry.get("force_refresh_pending", False),
-                    metrics=metrics,
-                )
+                with http.capture_metrics(metrics):
+                    body, response = http.fetch(
+                        latitude=location.latitude,
+                        longitude=location.longitude,
+                        start=start,
+                        end=end,
+                        variables=variables,
+                        timezone_name=location.timezone_name,
+                        bypass_cache=force_refresh or entry.get("force_refresh_pending", False),
+                    )
             except Exception as source_error:
                 invalid_body = getattr(source_error, "body", None)
                 if invalid_body is not None:
@@ -100,7 +99,15 @@ def download_weather(
                     batch_manifest.fail(batch_id, str(source_error), str(quarantine_path), raw)
                 raise
             finally:
-                batch_manifest.record_execution_metrics(batch_id, asdict(metrics))
+                if metrics.observed:
+                    batch_manifest.record_execution_metrics(
+                        batch_id,
+                        {
+                            "http_attempts": metrics.http_attempts,
+                            "http_retries": metrics.http_retries,
+                            "response_bytes": metrics.response_bytes,
+                        },
+                    )
             raw = RawStore(output).save(
                 body, {"source": "open-meteo", **params, "batch_id": batch_id, **response}
             )
