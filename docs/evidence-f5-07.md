@@ -28,7 +28,7 @@ As duas preferências foram relidas no banco. Não houve preferência nova nesta
 
 ## Limites finais
 
-Os posts e o carrossel continuam sem publicação por causa da condição de uso promocional da API gratuita; custos, capacidade do host e performance não foram medidos. O projeto segue como laboratório Docker, sem objetivo de produção. Consulte [gaps](https://github.com/faelk8/lab_clima/blob/main/gap.md) e o [relatório final](evidence-f5-06.md).
+Os posts e o carrossel continuam sem publicação por causa da condição de uso promocional da API gratuita; custos, capacidade do host e performance não foram medidos. O projeto segue como laboratório Docker, sem objetivo de produção. Consulte [gaps](https://github.com/faelk8/lab_clima/blob/082eb157bce9488583ce28c032e71402d88abaf1/gap.md) e o [relatório final](evidence-f5-06.md).
 
 ## Validação
 

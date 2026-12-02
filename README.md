@@ -2,7 +2,7 @@
 
 Projeto didático para praticar coleta batch, proveniência, transformação com Apache Spark Declarative Pipelines (SDP) e exploração local de dados climáticos históricos. A aplicação não é previsão, serviço de produção, risco ou alerta oficial.
 
-O fluxo usual roda o SDP no Docker Compose e grava dados em `data/`. As fixtures do repositório são sintéticas. Consulte [arquitetura](docs/architecture.md), [contratos](docs/data-contracts.md), [runbook](docs/runbook.md), [demo offline](docs/demo.md), [fontes/licenças](docs/sources-and-licenses.md) e [lacunas conhecidas](gap.md).
+O fluxo usual roda o SDP no Docker Compose e grava dados em `data/`. As fixtures do repositório são sintéticas. Consulte [arquitetura](docs/architecture.md), [contratos](docs/data-contracts.md), [runbook](docs/runbook.md), [demo offline](docs/demo.md), [fontes/licenças](docs/sources-and-licenses.md) e [pendências conhecidas](docs/pendencias.md).
 
 ## Requisitos
 

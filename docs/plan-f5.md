@@ -18,7 +18,7 @@ Este registro atualiza para leitores do repositório o plano e backlog locais, q
 - F5-07: concluída. As duas preferências explícitas de `lab_clima` foram relidas no Jota; nenhuma preferência nova exigiu gravação e nenhuma sincronização ampla foi solicitada.
 - O workflow GitHub usa disparo manual. Veja os resultados mais recentes na [evidência de manutenção](evidence-ati-042.md).
 - Os testes opt-in continuam disponíveis para repetição; cinco skips aparecem na suíte final padrão. Testes Spark e online passaram em suas validações específicas anteriores, mas não fazem parte de cada execução de rotina.
-- Os rascunhos sociais não foram publicados. A condição de uso da API gratuita em atividade promocional precisa ser esclarecida; ver [gaps](https://github.com/faelk8/lab_clima/blob/main/gap.md).
+- Os rascunhos sociais não foram publicados. A condição de uso da API gratuita em atividade promocional precisa ser esclarecida; ver [gaps](https://github.com/faelk8/lab_clima/blob/082eb157bce9488583ce28c032e71402d88abaf1/gap.md).
 - O [ensaio de manutenção](evidence-ati-042.md) mediu tempo, CPU, memória e disco para a fixture. Custo financeiro e capacidade para outros volumes seguem sem medição.
 
 ## Extensões fora do MVP

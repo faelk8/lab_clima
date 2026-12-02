@@ -15,6 +15,7 @@ risco ou alerta oficial.
    demo
    data-contracts
    sources-and-licenses
+   pendencias
    learning-notes-f4
    learning-notes-f5
 
