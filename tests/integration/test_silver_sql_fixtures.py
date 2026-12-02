@@ -71,8 +71,12 @@ def _write_fixture(
 
 
 def _docker(*args: str) -> subprocess.CompletedProcess[str]:
+    spec_mount = f"{ROOT / 'tests/integration'}:/app/tests/integration:ro"
     result = subprocess.run(
-        ["docker", "compose", "run", "--build", "--rm", "climatewatch", *args],
+        [
+            "docker", "compose", "run", "--build", "--rm", "--volume", spec_mount,
+            "climatewatch", *args,
+        ],
         cwd=ROOT,
         check=False,
         capture_output=True,
