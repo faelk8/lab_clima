@@ -8,7 +8,7 @@ Não há release formal: o projeto é um laboratório local de estudo e prática
 - Docker Compose executa o runtime Spark em comandos explícitos; a coleta HTTP e a transformação são ações separadas.
 - A suíte foi executada em grupos: lint, mypy, 54 unitários, 7 contratos, 14 integrações, E2E Docker e baseline de cobertura. Detalhes e skips estão em [evidência F5-02](docs/evidence-f5-02.md).
 - Cinco posts e o carrossel foram revisados como rascunhos; foi incluído roteiro de 45 segundos. Nenhum conteúdo foi publicado.
-- Relatório final, matriz de requisitos e situação do plano foram consolidados em `docs/evidence-f5-06.md` e `docs/plan-f5.md`; a conferência Jota da F5-07 permanece pendente.
+- Relatório final, matriz de requisitos e situação do plano foram consolidados em `docs/evidence-f5-06.md` e `docs/plan-f5.md`; F5-07 conferiu no Jota as preferências de escopo Docker e publicação GitHub, sem nova gravação ou sincronização ampla.
 - Restrições conhecidas, uso da API, limitações científicas, dashboard, Mermaid/CDN e falta de medições de custo/capacidade estão em [gap.md](gap.md).
 
 ## Escopo do produto
