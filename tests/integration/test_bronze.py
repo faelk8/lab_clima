@@ -51,7 +51,8 @@ def test_sdp_run_persists_raw_payload_and_provenance() -> None:
     query_code = (
         "from pyspark.sql import SparkSession; "
         "s=SparkSession.builder.getOrCreate(); "
-        f"r=s.read.table('bronze_raw').where(\"sha256 = '{digest}'\").limit(1).first(); "
+        "r=s.read.table('spark_catalog.climatewatch_f3.bronze_raw')"
+        f".where(\"sha256 = '{digest}'\").limit(1).first(); "
         "print('BRONZE_ROW=' + repr(r.asDict(recursive=True) if r else None)); "
         "print('BRONZE_PAYLOAD_HEX=' + (r['payload'].hex() if r else 'missing'))"
     )
