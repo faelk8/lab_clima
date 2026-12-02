@@ -1,6 +1,7 @@
 """Testes do adapter HTTP com transporte substituído."""
 
 import json
+import sys
 from http.client import HTTPResponse
 from io import BytesIO
 from pathlib import Path
@@ -61,14 +62,41 @@ def test_failed_partial_response_reports_observed_bytes(tmp_path: Path) -> None:
     assert not output.exists()
 
 
-def test_truncated_response_counts_partial_read_toward_budget(tmp_path: Path) -> None:
-    """Uma leitura interrompida contabiliza os bytes parciais observados."""
+def test_json_decoder_limits_preserve_observed_bytes(tmp_path: Path) -> None:
+    """Proteções do decodificador mantêm a contagem de um corpo rejeitado."""
+    limit = sys.get_int_max_str_digits()
+    if limit == 0:
+        pytest.skip("o interpretador desativou o limite de conversão de inteiros")
+    body = b'{"oversized_integer": ' + b"1" * (limit + 1) + b"}"
+
+    class LargeIntegerResponse(Response):
+        def read(self, size: int = -1) -> bytes:
+            return body[:size]
+
+    policy = CachedWeatherClient(WeatherHttpClient(), tmp_path / "cache")
+    with patch("urllib.request.urlopen", return_value=LargeIntegerResponse()):
+        with pytest.raises(WeatherSourceError, match="resposta JSON inválida"):
+            policy.fetch(
+                latitude=1, longitude=2, start="2024-01-01", end="2024-01-01",
+                variables=["precipitation"], timezone_name="UTC",
+            )
+    assert policy.bytes_downloaded == len(body)
+
+
+@pytest.mark.parametrize(("chunks", "payload_bytes"), [
+    (b"3\r\nhel\r\n4\r\nlo", 5),
+    (b"5\r\nhello\r", 5),
+])
+def test_truncated_response_counts_partial_read_toward_budget(
+    tmp_path: Path, chunks: bytes, payload_bytes: int
+) -> None:
+    """Uma leitura interrompida contabiliza apenas os bytes do payload."""
 
     class ChunkedSocket:
         def makefile(self, mode: str) -> BytesIO:
             return BytesIO(
                 b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
-                b"3\r\nhel\r\n4\r\nlo"
+                + chunks
             )
 
     response = HTTPResponse(ChunkedSocket())
@@ -91,7 +119,7 @@ def test_truncated_response_counts_partial_read_toward_budget(tmp_path: Path) ->
             )
     assert transport.call_count == 1
     report = summarize_batches(manifest.snapshot())
-    assert report["response_bytes"]["total"] == 5
+    assert report["response_bytes"]["total"] == payload_bytes
     assert report["http_attempts"] == 1
     assert not output.exists()
 

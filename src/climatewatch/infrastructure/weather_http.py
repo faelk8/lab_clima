@@ -85,7 +85,7 @@ class WeatherHttpClient:
                     raise WeatherSourceError(
                         "leitura da resposta incompleta",
                         response.status,
-                        bytes_read=_incomplete_body_size(exc),
+                        bytes_read=_incomplete_body_size(exc, getattr(response, "chunk_left", 0)),
                     ) from exc
                 if len(body) > response_limit:
                     raise WeatherSourceError(
@@ -97,7 +97,7 @@ class WeatherHttpClient:
                     )
                 try:
                     payload = json.loads(body)
-                except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+                except (ValueError, RecursionError) as exc:
                     raise WeatherSourceError(
                         "resposta JSON inválida", response.status, body=body
                     ) from exc
@@ -117,11 +117,14 @@ class WeatherHttpClient:
             raise WeatherSourceError(f"falha consultando origem climática: {exc}") from exc
 
 
-def _incomplete_body_size(error: IncompleteRead) -> int:
-    """Soma os chunks completos e os bytes parciais preservados na causa."""
-    outer_bytes = len(error.partial)
+def _incomplete_body_size(error: IncompleteRead, chunk_left: int | None) -> int:
+    """Inclui payload parcial do chunk e exclui seu delimitador HTTP."""
+    size = len(error.partial)
     cause = error.__cause__
-    return outer_bytes + len(cause.partial) if isinstance(cause, IncompleteRead) else outer_bytes
+    # No Python 3.12, chunk_left é zero enquanto HTTPResponse descarta o CRLF.
+    if chunk_left and isinstance(cause, IncompleteRead):
+        size += len(cause.partial)
+    return size
 
 
 def _retry_after_seconds(value: str | None) -> float | None:
