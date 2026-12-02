@@ -12,7 +12,10 @@ laboratório. Os requisitos documentais estão fixados em
 ## Resultados
 
 - `python docs/check_portal.py`: PASSOU; 27 links locais/fragments e 13 símbolos autodoc com docstrings.
-- `PATH=/tmp/climatewatch-docs-venv/bin:$PATH make docs`: PASSOU; build Sphinx 9.1.1, MyST 5.2.0 e sphinxcontrib-mermaid 2.1.1 sem avisos, com `-W --keep-going`.
+- `/tmp/climatewatch-docs-venv-final/bin/python -m pip install -r docs/requirements-documentation.txt`: PASSOU em venv vazio, instalando o conjunto completo de dependências travadas.
+- `PATH=/tmp/climatewatch-docs-venv-final/bin:$PATH make docs`: PASSOU; build Sphinx 9.1.1, MyST 5.2.0 e sphinxcontrib-mermaid 2.1.1 sem avisos, com `-W --keep-going`.
+- O arquivo de requisitos lista versões fixadas de dependências diretas e transitivas, geradas do ambiente limpo usado para validar o build.
+- A extensão Mermaid carrega o JavaScript do CDN no navegador; a limitação de renderização offline está registrada em `gap.md`.
 - O HTML foi gerado em `/tmp/climatewatch-sphinx`; nenhum arquivo compilado foi adicionado ao repositório.
 
 O índice Python disponível neste ambiente ainda não fornece Sphinx 9.2.0,
