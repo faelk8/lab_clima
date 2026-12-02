@@ -39,6 +39,8 @@ make coverage
 
 `make test` executa unitários, contratos e integração padrão. `make test-all` também inclui lint, tipos e o E2E offline Docker. Os testes de runtime SDP/Bronze, Silver e replay, além da consulta real à API, são opt-in; confira os skips do relatório. Para repetir a demo sintética sem rede externa, use `make test-e2e` ou siga o [roteiro da demo](docs/demo.md).
 
+O [portal de documentação](docs/index.rst) organiza guias, contratos, ADRs e referência da API. Para gerar HTML localmente, instale o grupo documental isolado com `python -m pip install -r docs/requirements-documentation.txt` e execute `make docs`; o alvo confere links e docstrings antes do build estrito. O resultado fica em `/tmp/climatewatch-sphinx`.
+
 ## Pipeline SDP
 
 ```bash

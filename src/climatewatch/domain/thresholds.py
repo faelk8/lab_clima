@@ -5,6 +5,8 @@ from enum import StrEnum
 
 
 class ThresholdState(StrEnum):
+    """Estado didático da comparação com o limiar de precipitação."""
+
     BELOW = "abaixo"
     AT = "no_limite"
     ABOVE = "acima"
@@ -13,6 +15,8 @@ class ThresholdState(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class ThresholdResult:
+    """Valor classificado com horas cobertas e exigidas na janela."""
+
     state: ThresholdState
     precipitation_mm: float | None
     coverage_hours: int
