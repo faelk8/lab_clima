@@ -19,7 +19,7 @@ Tempo medido na janela do processo Docker com amostragem por `docker stats --no-
 
 ## Documentação e escopo
 
-O portal serve os quatro diagramas de arquitetura como SVG e inclui as respectivas fontes Mermaid. Para atualizar os diagramas, execute `mmdc -b white -i docs/diagrams/dag.mmd -o docs/diagrams/dag.svg` com Mermaid CLI 11.12.0 e repita para as demais fontes alteradas. A instalação do Sphinx e a geração do portal não exigem Mermaid CLI.
+O portal serve os quatro diagramas de arquitetura como SVG e inclui as respectivas fontes Mermaid. Para atualizar os diagramas, execute `mmdc -b white -i docs/diagrams/dag.mmd -o docs/diagrams/dag.svg` com Mermaid CLI 11.12.0 e Mermaid 11.17.2 e repita para as demais fontes alteradas. A instalação do Sphinx e a geração do portal não exigem Mermaid CLI.
 
 As evidências F4-07 e F5 têm alternativas rastreáveis. A inspeção visual anterior aparece no guia atualizado e as notas da fase estão nas páginas [Fase 4](learning-notes-f4.md) e [Fase 5](learning-notes-f5.md). O projeto mantém o escopo de estudo local em Docker. O responsável escolheu manter o código sem licença por enquanto.
 
@@ -30,3 +30,10 @@ As evidências F4-07 e F5 têm alternativas rastreáveis. A inspeção visual an
 - `make sdp-init` criou o schema em um checkout descartável com catálogo vazio.
 - `make docs` passou com avisos tratados como erros. A checagem conferiu 93 links e fragmentos, 13 símbolos, cinco posts, cinco slides e o roteiro de 45 segundos. Um Chromium com rede desativada abriu a página HTML local e carregou os quatro SVGs.
 - O volume e os contêineres usados na captura foram removidos ao término do ensaio.
+- A suíte completa passou com **82 testes e nenhum skip** em 203,15 s, incluindo a consulta real à API. A execução usou um checkout descartável com as variáveis `CLIMATEWATCH_SDP_SMOKE`, `CLIMATEWATCH_SILVER_FIXTURES`, `CLIMATEWATCH_F3_REPLAY`, `CLIMATEWATCH_ONLINE` e `CLIMATEWATCH_F4_E2E` definidas como `1`. A primeira execução havia falhado na consulta Bronze por usar tabela sem schema. A repetição usou o nome qualificado.
+- A cobertura da suíte padrão foi de **86%** com branches, com 76 testes aprovados e cinco opt-ins pulados. A medição cobre o processo pytest e exclui subprocessos Spark.
+- `bash -n` validou os 20 blocos Bash dos guias revisados.
+
+## Validação no GitHub
+
+A [execução manual](https://github.com/faelk8/lab_clima/actions/runs/46988853218) do commit `9b27376` passou, incluindo o E2E Docker offline. A correção posterior do opt-in Bronze foi validada na suíte completa local. O primeiro disparo havia falhado no lint após o Ruff passar a inferir Python 3.12 dos metadados migrados. Os ajustes de compatibilidade do Ruff foram aplicados antes da execução aprovada.

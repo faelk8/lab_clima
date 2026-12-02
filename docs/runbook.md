@@ -111,7 +111,30 @@ make sdp-run
 
 Os alvos inicializam o schema Hive `climatewatch_f3` com `CREATE DATABASE IF NOT EXISTS`. Ao chamar o CLI Spark diretamente em uma instalação vazia, execute `make sdp-init` primeiro. Execute as etapas em sequência para evitar acessar o metastore Derby por dois contêineres ao mesmo tempo.
 
-O catálogo Hive e os dados do SDP persistem em `data/warehouse/f3` e `data/warehouse/sdp`. Preserve esses diretórios durante recuperação. O `run` relê os objetos raw com sidecar, aplica rejeições em `silver_rejected`, resolve revisões por instante de ingestão e recalcula Gold. Examine flags de qualidade antes de tentar corrigir a origem. Uma falha de schema ou de execução não deve levar à remoção dos objetos raw; corrija o dado ou transformação, valide com `dry-run` e repita `run`. O teste opt-in `CLIMATEWATCH_F3_REPLAY=1 poetry run pytest -q tests/integration/test_pipeline_replay.py` verifica replay e correção histórica.
+O catálogo Hive e os dados do SDP persistem em `data/warehouse/f3` e `data/warehouse/sdp`. Preserve esses diretórios durante recuperação. O `run` relê os objetos raw com sidecar, aplica rejeições em `silver_rejected`, resolve revisões por instante de ingestão e recalcula Gold. Examine flags de qualidade antes de tentar corrigir a origem. Uma falha de schema ou de execução não deve levar à remoção dos objetos raw; corrija o dado ou transformação, valide com `dry-run` e repita `run`. O teste opt-in de replay verifica que a correção de um lote recalcula os agregados históricos.
+
+## Executar as integrações opcionais
+
+Bronze e replay escrevem fixtures e materializam tabelas no diretório do checkout em execução. Use uma cópia descartável com um projeto Compose próprio. Feche o dashboard antes de executar outras operações no mesmo catálogo.
+
+```bash
+copia=$(mktemp -d /tmp/climatewatch-optin.XXXXXXXX)
+git archive HEAD | tar -x -C "$copia"
+(
+  set -e
+  cd "$copia"
+  sufixo=$(printf "%s" "${copia##*.}" | tr "[:upper:]" "[:lower:]")
+  export COMPOSE_PROJECT_NAME="climatewatch-optin-$sufixo"
+  trap 'docker compose down --rmi local' EXIT
+  poetry sync
+  make sdp-init
+  CLIMATEWATCH_SDP_SMOKE=1 CLIMATEWATCH_SILVER_FIXTURES=1 \
+    CLIMATEWATCH_F3_REPLAY=1 CLIMATEWATCH_F4_E2E=1 \
+    poetry run pytest -q tests
+)
+```
+
+O comando `git archive` usa o conteúdo do commit atual. O teste online consulta a API pública e pode ser executado separadamente com `CLIMATEWATCH_ONLINE=1 poetry run pytest -q tests/integration/test_weather_online.py`. Sua disponibilidade depende da rede e da fonte.
 
 ## Abrir o dashboard
 
