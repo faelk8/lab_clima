@@ -98,3 +98,17 @@ def test_legacy_raw_uses_observable_sizes(tmp_path: Path) -> None:
     assert summarize_batches([failed, old_success])["raw_bytes"]["total"] == 14
     raw_path.unlink()
     assert summarize_batches([failed, old_success])["raw_bytes"]["total"] is None
+
+
+def test_http_coverage_excludes_empty_and_non_numeric_measurements() -> None:
+    """Distingue zero medido de campos ausentes e booleanos."""
+    report = summarize_batches([
+        {"execution_metrics": {}},
+        {"attempts": True, "execution_metrics": {"http_attempts": True, "response_bytes": False}},
+        {"execution_metrics": {"http_attempts": 0, "http_retries": 0, "response_bytes": 0}},
+    ])
+    assert report["batch_attempts"] is None
+    assert report["batches_with_http_metrics"] == 1
+    assert report["http_attempts"] == 0
+    assert report["response_bytes"]["count"] == 1
+    assert report["response_bytes"]["total"] == 0

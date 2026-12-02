@@ -1,10 +1,16 @@
 """Testes determinísticos de cache e retry HTTP."""
 
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Barrier
 
 import pytest
 
-from climatewatch.infrastructure.http_policy import CachedWeatherClient, RequestBudgetExceeded
+from climatewatch.infrastructure.http_policy import (
+    CachedWeatherClient,
+    FetchMetrics,
+    RequestBudgetExceeded,
+)
 from climatewatch.infrastructure.weather_http import WeatherSourceError
 
 
@@ -100,3 +106,25 @@ def test_response_and_execution_byte_budgets(tmp_path: Path) -> None:
     two.fetch(**params())
     with pytest.raises(ResponseBudgetExceeded, match="execução excede"):
         two.fetch(**{**params(), "start": "2024-01-02"})
+
+
+def test_shared_policy_keeps_fetch_metrics_separate(tmp_path: Path) -> None:
+    """Chamadas sobrepostas medem somente as tentativas e os bytes de cada lote."""
+    rendezvous = Barrier(2, timeout=5)
+
+    class ConcurrentClient:
+        def fetch(self, **request):
+            rendezvous.wait()
+            return request["start"].encode(), {}
+
+    policy = CachedWeatherClient(ConcurrentClient(), tmp_path)
+    first = FetchMetrics()
+    second = FetchMetrics()
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first_call = executor.submit(policy.fetch, metrics=first, **params())
+        second_call = executor.submit(
+            policy.fetch, metrics=second, **{**params(), "start": "2024-01-02"}
+        )
+        assert first_call.result()[0] != second_call.result()[0]
+    assert first == second == FetchMetrics(http_attempts=1, response_bytes=10)
+    assert policy.requests_made == 2

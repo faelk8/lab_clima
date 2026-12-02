@@ -1,13 +1,14 @@
 """Caso de uso de coleta histórica transacional por arquivo/manifesto."""
 
 import json
+from dataclasses import asdict
 from datetime import date
 from pathlib import Path
 from typing import Any
 
 from climatewatch.domain.weather import ContractError, Location, parse_hourly_payload
 from climatewatch.infrastructure.batch_manifest import BatchManifest
-from climatewatch.infrastructure.http_policy import CachedWeatherClient
+from climatewatch.infrastructure.http_policy import CachedWeatherClient, FetchMetrics
 from climatewatch.infrastructure.quarantine import QuarantineStore
 from climatewatch.infrastructure.raw_store import RawStore
 from climatewatch.infrastructure.weather_http import WeatherHttpClient
@@ -69,11 +70,7 @@ def download_weather(
             # Raw ausente invalida o replay concluído; force também ignora cache antigo.
             _, entry = batch_manifest.begin(params, force=True, _claimed=True)
         try:
-            request_start = (
-                http.requests_made if isinstance(http, CachedWeatherClient) else None
-            )
-            retry_start = http.retries_made if isinstance(http, CachedWeatherClient) else None
-            byte_start = http.bytes_downloaded if isinstance(http, CachedWeatherClient) else None
+            metrics = FetchMetrics()
             try:
                 body, response = http.fetch(
                     latitude=location.latitude,
@@ -83,6 +80,7 @@ def download_weather(
                     variables=variables,
                     timezone_name=location.timezone_name,
                     bypass_cache=force_refresh or entry.get("force_refresh_pending", False),
+                    metrics=metrics,
                 )
             except Exception as source_error:
                 invalid_body = getattr(source_error, "body", None)
@@ -102,18 +100,7 @@ def download_weather(
                     batch_manifest.fail(batch_id, str(source_error), str(quarantine_path), raw)
                 raise
             finally:
-                if isinstance(http, CachedWeatherClient):
-                    assert request_start is not None
-                    assert retry_start is not None
-                    assert byte_start is not None
-                    batch_manifest.record_execution_metrics(
-                        batch_id,
-                        {
-                            "http_attempts": http.requests_made - request_start,
-                            "http_retries": http.retries_made - retry_start,
-                            "response_bytes": http.bytes_downloaded - byte_start,
-                        },
-                    )
+                batch_manifest.record_execution_metrics(batch_id, asdict(metrics))
             raw = RawStore(output).save(
                 body, {"source": "open-meteo", **params, "batch_id": batch_id, **response}
             )

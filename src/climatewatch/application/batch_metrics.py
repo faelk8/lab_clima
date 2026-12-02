@@ -20,6 +20,7 @@ def summarize_batches(
     response_byte_counts: list[int] = []
     http_attempts: list[int] = []
     http_retries: list[int] = []
+    batches_with_http_metrics = 0
 
     for entry in entries:
         started = _timestamp(entry.get("started_at"))
@@ -60,22 +61,20 @@ def summarize_batches(
         if isinstance(execution, dict):
             attempts = execution.get("http_attempts")
             retries = execution.get("http_retries")
-            if isinstance(attempts, int) and attempts >= 0:
-                http_attempts.append(attempts)
-            if isinstance(retries, int) and retries >= 0:
-                http_retries.append(retries)
             response_bytes = execution.get("response_bytes")
-            if isinstance(response_bytes, int) and response_bytes >= 0:
+            if type(attempts) is int and attempts >= 0:
+                http_attempts.append(attempts)
+                batches_with_http_metrics += 1
+            if type(retries) is int and retries >= 0:
+                http_retries.append(retries)
+            if type(response_bytes) is int and response_bytes >= 0:
                 response_byte_counts.append(response_bytes)
 
     known_app_attempts = [
         entry["attempts"]
         for entry in entries
-        if isinstance(entry.get("attempts"), int) and entry["attempts"] >= 0
+        if type(entry.get("attempts")) is int and entry["attempts"] >= 0
     ]
-    known_http_entries = sum(
-        1 for entry in entries if isinstance(entry.get("execution_metrics"), dict)
-    )
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "batch_count": len(entries),
@@ -88,7 +87,7 @@ def summarize_batches(
         ),
         "http_attempts": sum(http_attempts) if http_attempts else None,
         "http_retries": sum(http_retries) if http_retries else None,
-        "batches_with_http_metrics": known_http_entries,
+        "batches_with_http_metrics": batches_with_http_metrics,
         "response_bytes": _summary(response_byte_counts),
         "raw_bytes": _summary(raw_byte_counts),
         "execution_duration_seconds": _summary(durations),
@@ -98,6 +97,7 @@ def summarize_batches(
             "batch_retries": "Soma de max(attempts - 1, 0); repetição do lote, não retry HTTP.",
             "http_attempts": "Tentativas de transporte observadas em todas as execuções medidas.",
             "http_retries": "Chamadas HTTP adicionais efetivamente iniciadas pela política.",
+            "batches_with_http_metrics": "Lotes com contagem de tentativas HTTP medida.",
             "response_bytes": (
                 "Bytes recebidos e contados pela política HTTP durante as tentativas observadas."
             ),

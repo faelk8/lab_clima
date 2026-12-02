@@ -6,6 +6,7 @@ import os
 import tempfile
 import time
 import urllib.error
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
@@ -18,6 +19,15 @@ class RequestBudgetExceeded(RuntimeError):
 
 class ResponseBudgetExceeded(RuntimeError):
     """Orçamento de bytes recebidos excedido."""
+
+
+@dataclass
+class FetchMetrics:
+    """Medições de uma chamada à política, incluindo retries e falhas."""
+
+    http_attempts: int = 0
+    http_retries: int = 0
+    response_bytes: int = 0
 
 
 class CachedWeatherClient:
@@ -61,7 +71,13 @@ class CachedWeatherClient:
         self.requests_made = 0
         self.retries_made = 0
 
-    def fetch(self, *, bypass_cache: bool = False, **params: Any) -> tuple[bytes, dict[str, Any]]:
+    def fetch(
+        self,
+        *,
+        bypass_cache: bool = False,
+        metrics: FetchMetrics | None = None,
+        **params: Any,
+    ) -> tuple[bytes, dict[str, Any]]:
         """Usa cache válido; em miss, faz retry para timeout, 429 e 5xx."""
         canonical = json.dumps(params, sort_keys=True, separators=(",", ":"))
         key = hashlib.sha256(canonical.encode()).hexdigest()
@@ -83,12 +99,18 @@ class CachedWeatherClient:
             if self.requests_made >= self.max_requests:
                 raise RequestBudgetExceeded(f"limite de {self.max_requests} requests atingido")
             self.requests_made += 1
+            if metrics is not None:
+                metrics.http_attempts += 1
             if attempt > 0:
                 self.retries_made += 1
+                if metrics is not None:
+                    metrics.http_retries += 1
             response_limit = min(self.max_response_bytes, remaining_bytes)
             try:
                 body, metadata = self.client.fetch(**params, max_response_bytes=response_limit)
                 self.bytes_downloaded += len(body)
+                if metrics is not None:
+                    metrics.response_bytes += len(body)
                 if len(body) > self.max_response_bytes:
                     raise ResponseBudgetExceeded(f"resposta excede {self.max_response_bytes} bytes")
                 if self.bytes_downloaded > self.max_total_bytes:
@@ -101,6 +123,8 @@ class CachedWeatherClient:
                 error_body = getattr(exc, "body", None)
                 if error_body is not None:
                     self.bytes_downloaded += len(error_body)
+                    if metrics is not None:
+                        metrics.response_bytes += len(error_body)
                 last_error = exc
                 status = getattr(exc, "status_code", None)
                 if status is not None and status != 429 and status < 500:
