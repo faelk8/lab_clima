@@ -207,6 +207,9 @@ def create_handler(
     class DashboardHandler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
             parsed = urlparse(self.path)
+            if parsed.path != "/":
+                self.send_error(404)
+                return
             params = parse_qs(parsed.query)
             periods = query.available_periods()
             default = next(
@@ -237,7 +240,12 @@ def create_handler(
                     notice = "O período solicitado está fora dos dados. Escolha as datas e aplique."
                 else:
                     start, end = max(start, first), min(end, last)
-                    rows = query.daily(location, start, end)
+                    rows, truncated = query.daily_page(location, start, end)
+                    if truncated:
+                        notice = (
+                            f"O gráfico, os cartões e a tabela exibem os primeiros "
+                            f"{len(rows)} registros. Reduza o período para ver todos."
+                        )
                     indicators = query.indicators(location, start, end, latest=True)
             if indicators:
                 latest = max(indicators, key=lambda row: row["observed_at_utc"])

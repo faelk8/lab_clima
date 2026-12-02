@@ -19,6 +19,12 @@ class QueryGold:
     def daily(self, location_id: str, start: date, end: date) -> list[dict[str, Any]]:
         return self._reader.daily(location_id, start, end)
 
+    def daily_page(
+        self, location_id: str, start: date, end: date
+    ) -> tuple[list[dict[str, Any]], bool]:
+        """Retorna os registros visíveis e sinaliza quando o resumo é parcial."""
+        return self._reader.daily_page(location_id, start, end)
+
     def indicators(
         self, location_id: str, start: date, end: date, *, latest: bool = False
     ) -> list[dict[str, Any]]:

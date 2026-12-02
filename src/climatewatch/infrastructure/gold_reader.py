@@ -39,6 +39,18 @@ class GoldReader:
         self, location_id: str, start: date, end: date
     ) -> list[dict[str, Any]]:
         """Retorna agregados diários locais em ordem, limitados a max_rows."""
+        return self._daily(location_id, start, end, self._max_rows)
+
+    def daily_page(
+        self, location_id: str, start: date, end: date
+    ) -> tuple[list[dict[str, Any]], bool]:
+        """Retorna a primeira página e informa se existem mais registros."""
+        rows = self._daily(location_id, start, end, self._max_rows + 1)
+        return rows[:self._max_rows], len(rows) > self._max_rows
+
+    def _daily(
+        self, location_id: str, start: date, end: date, limit: int
+    ) -> list[dict[str, Any]]:
         _validate_query(location_id, start, end)
         frame = self._table(GOLD_DAILY)
         if frame is None:
@@ -50,7 +62,7 @@ class GoldReader:
                 & (col("local_date") <= lit(end))
             )
             .orderBy("local_date", "source", "model")
-            .limit(self._max_rows)
+            .limit(limit)
             .collect()
         )
         return [row.asDict(recursive=True) for row in rows]
