@@ -1,4 +1,4 @@
-.PHONY: setup lint type test-unit test-contracts test-integration test-e2e test test-all coverage sdp-dry-run sdp-run dashboard docs
+.PHONY: setup lint type test-unit test-contracts test-integration test-e2e test test-all coverage sdp-init sdp-dry-run sdp-run dashboard docs
 
 setup:
 	poetry sync
@@ -28,11 +28,14 @@ test-all: lint type test test-e2e
 coverage:
 	poetry run pytest -q --cov=climatewatch --cov-branch --cov-report=term-missing --cov-report=xml:coverage.xml tests/unit tests/contracts tests/integration
 
-sdp-dry-run:
-	docker compose run --build --rm climatewatch spark-pipelines dry-run --spec /app/spark-pipeline.yml
+sdp-init:
+	docker compose run --build --rm climatewatch python -c 'from pyspark.sql import SparkSession; spark = SparkSession.builder.enableHiveSupport().getOrCreate(); spark.sql("CREATE DATABASE IF NOT EXISTS climatewatch_f3"); spark.stop()'
 
-sdp-run:
-	docker compose run --build --rm climatewatch spark-pipelines run --spec /app/spark-pipeline.yml
+sdp-dry-run: sdp-init
+	docker compose run --rm climatewatch spark-pipelines dry-run --spec /app/spark-pipeline.yml
+
+sdp-run: sdp-init
+	docker compose run --rm climatewatch spark-pipelines run --spec /app/spark-pipeline.yml
 
 dashboard:
 	poetry run climatewatch-dashboard

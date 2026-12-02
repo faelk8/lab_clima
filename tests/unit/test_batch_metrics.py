@@ -84,6 +84,24 @@ def test_missing_manifest_snapshot_does_not_create_files(tmp_path: Path) -> None
     assert not path.parent.exists()
 
 
+def test_explicit_failure_has_duration_until_next_attempt(tmp_path: Path) -> None:
+    """Mede a falha observada e descarta seu horário quando o lote é retomado."""
+    manifest = BatchManifest(tmp_path / "batches.json")
+    params = {"end": "2026-12-02"}
+    batch_id, _ = manifest.begin(params)
+    failed = manifest.fail(batch_id, "falha simulada")
+
+    assert failed["failed_at"] == failed["updated_at"]
+    report = summarize_batches(manifest.snapshot())
+    assert report["failed_execution_duration_seconds"]["count"] == 1
+    assert report["execution_duration_seconds"]["count"] == 0
+
+    _, retried = manifest.begin(params)
+    assert "failed_at" not in retried
+    report = summarize_batches(manifest.snapshot())
+    assert report["failed_execution_duration_seconds"]["count"] == 0
+
+
 def test_raw_directory_size_is_not_a_payload_measurement(tmp_path: Path) -> None:
     """A recuperação de tamanho de raw exige um arquivo regular."""
     report = summarize_batches([{"status": "failed", "raw_path": str(tmp_path)}])

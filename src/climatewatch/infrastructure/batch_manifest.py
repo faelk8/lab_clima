@@ -7,7 +7,7 @@ import os
 import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
 
@@ -48,6 +48,7 @@ class BatchManifest:
                 "versions": [],
             }
             entry.update(status="running", started_at=self._now(), updated_at=self._now())
+            entry.pop("failed_at", None)
             entry["attempts"] += 1
             if force:
                 entry["force_refresh_pending"] = True
@@ -108,7 +109,8 @@ class BatchManifest:
         """Registra falha explícita sem apagar raw ou tentativas anteriores."""
         with self._locked() as batches:
             entry = self._require_running(batches, batch_id)
-            entry.update(status="failed", error=error, updated_at=self._now())
+            failed_at = self._now()
+            entry.update(status="failed", error=error, failed_at=failed_at, updated_at=failed_at)
             if quarantine_path:
                 entry["quarantine_path"] = quarantine_path
             if raw_manifest:
@@ -200,4 +202,4 @@ class BatchManifest:
     @staticmethod
     def _now() -> str:
         """Retorna timestamp UTC ISO 8601."""
-        return datetime.now(timezone.utc).isoformat()
+        return datetime.now(UTC).isoformat()

@@ -15,11 +15,9 @@ extensions = [
     "myst_parser",
     "sphinx.ext.autodoc",
     "sphinx.ext.napoleon",
-    "sphinxcontrib.mermaid",
 ]
 source_suffix = {".rst": "restructuredtext", ".md": "markdown"}
 myst_enable_extensions = ["colon_fence", "deflist", "fieldlist"]
-myst_fence_as_directive = ["mermaid"]
 myst_heading_anchors = 3
 exclude_patterns = [
     "_build",
@@ -40,4 +38,3 @@ nitpick_ignore_regex = [
 html_theme = "alabaster"
 html_title = "ClimateWatch — documentação do laboratório"
 html_static_path = []
-mermaid_version = "11.12.0"

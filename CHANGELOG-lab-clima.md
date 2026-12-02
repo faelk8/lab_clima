@@ -2,6 +2,12 @@
 
 Não há release formal: o projeto é um laboratório local de estudo e prática.
 
+## Manutenção ATI-042
+
+- A primeira execução dos alvos SDP prepara o schema Hive. A imagem Python e o Poetry usados no build têm versões fixadas.
+- O relatório batch mede a duração da última falha explícita enquanto o lote permanece com falha.
+- Os diagramas abrem offline e o guia da demo inclui uma captura feita pelo navegador pela porta Docker publicada. Os resultados estão no [relatório de manutenção](docs/evidence-ati-042.md).
+
 ## 2026-12-02 — Consolidação F5
 
 - README, arquitetura, runbook e portal Sphinx organizam os comandos locais, contratos, ADRs e referência de API.

@@ -5,7 +5,7 @@ import json
 import os
 import shutil
 import subprocess
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -32,7 +32,7 @@ def test_sdp_run_persists_raw_payload_and_provenance() -> None:
         "source": "integration-fixture",
         "batch_id": batch_id,
         "params": {"location_id": "fixture", "start": "2024-01-01"},
-        "ingested_at": datetime.now(timezone.utc).isoformat(),
+        "ingested_at": datetime.now(UTC).isoformat(),
     }
     raw_path.write_bytes(payload)
     sidecar_path.write_text(json.dumps(manifest), encoding="utf-8")
@@ -51,7 +51,8 @@ def test_sdp_run_persists_raw_payload_and_provenance() -> None:
     query_code = (
         "from pyspark.sql import SparkSession; "
         "s=SparkSession.builder.getOrCreate(); "
-        f"r=s.read.table('bronze_raw').where(\"sha256 = '{digest}'\").limit(1).first(); "
+        "r=s.read.table('spark_catalog.climatewatch_f3.bronze_raw')"
+        f".where(\"sha256 = '{digest}'\").limit(1).first(); "
         "print('BRONZE_ROW=' + repr(r.asDict(recursive=True) if r else None)); "
         "print('BRONZE_PAYLOAD_HEX=' + (r['payload'].hex() if r else 'missing'))"
     )

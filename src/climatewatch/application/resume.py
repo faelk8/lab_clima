@@ -1,7 +1,8 @@
 """Reconciliação e replay de lotes interrompidos ou falhos."""
 
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from climatewatch.domain.weather import Location
 from climatewatch.infrastructure.batch_manifest import BatchManifest

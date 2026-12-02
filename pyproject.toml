@@ -1,13 +1,13 @@
-[tool.poetry]
+[project]
 name = "climatewatch"
 version = "0.1.0"
 description = "Laboratório de dados climáticos históricos"
-authors = ["Rafael <rafael@example.invalid>"]
-packages = [{ include = "climatewatch", from = "src" }]
+authors = [{ name = "Rafael", email = "rafael@example.invalid" }]
+requires-python = ">=3.12,<3.13"
+dependencies = ["pyspark[pipelines]==4.1.0"]
 
-[tool.poetry.dependencies]
-python = ">=3.12,<3.13"
-pyspark = {version = "4.1.0", extras = ["pipelines"]}
+[tool.poetry]
+packages = [{ include = "climatewatch", from = "src" }]
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.3"
@@ -15,7 +15,7 @@ ruff = "^0.8"
 mypy = "^1.13"
 pytest-cov = "^7.1.0"
 
-[tool.poetry.scripts]
+[project.scripts]
 climatewatch-download = "climatewatch.interfaces.cli:main"
 climatewatch-dashboard = "climatewatch.interfaces.dashboard:main"
 

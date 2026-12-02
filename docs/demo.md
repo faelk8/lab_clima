@@ -15,14 +15,19 @@ O primeiro comando cria um contexto de build com os arquivos necessários, const
 
 O resultado sintético esperado é uma linha Bronze, 24 observações Silver, uma linha Gold diária e 24 indicadores. A tabela diária deve mostrar 24,0 mm, temperatura média de 20,0 °C e cobertura 24/24. A seção do limiar demonstra 24,0 mm abaixo de 50 mm com 24 horas de cobertura. O teste também consulta um período sem dados e confere a mensagem correspondente.
 
-O teste é automatizado e não salva uma captura de tela. A fixture e seu volume são temporários; não ficam disponíveis para abrir em uma segunda sessão do navegador. A validação da resposta HTTP e da linha renderizada está descrita no [runbook](runbook.md) e no código em [offline_demo.py](../tests/e2e/offline_demo.py).
+O teste automatizado remove seu volume ao terminar. A captura abaixo foi feita em uma execução separada com a mesma fixture, pelo navegador do host, usando uma porta Docker publicada no loopback. A validação da resposta HTTP e da linha renderizada está descrita no [runbook](runbook.md) e no código em [offline_demo.py](../tests/e2e/offline_demo.py).
+
+![Painel local com chuva de 24 mm, temperatura de 20 °C e cobertura de 24 horas de São Paulo na fixture sintética](images/dashboard-sintetico.png)
+
+Consulte [a medição do ensaio](evidence-ati-042.md) para saber como a captura e os valores foram verificados.
 
 ## Explorar um catálogo Gold já materializado
 
 Se o catálogo local `data/warehouse/f3` já tiver sido gerado, inicie o painel na raiz do projeto:
 
 ```bash
-poetry run climatewatch-dashboard --host 127.0.0.1 --port 8765
+docker compose run --rm --publish 127.0.0.1:8765:8765 climatewatch \
+  python -m climatewatch.interfaces.dashboard --host 0.0.0.0 --port 8765
 ```
 
 Abra <http://127.0.0.1:8765>. Escolha local e período e consulte a tabela e a série. O painel lê apenas Gold e não inicia ingestão. O caminho interativo requer dados Gold locais; a execução offline acima é a opção autocontida. Veja o [runbook](runbook.md) para comandos do pipeline e recuperação.

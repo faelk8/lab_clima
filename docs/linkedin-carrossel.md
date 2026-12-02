@@ -33,7 +33,7 @@
 ## Slide 5 — Reproduzir e inspecionar
 
 **Título:** Docker, documentação e limites
-**Texto:** O portal reúne guias, contratos, ADRs e docstrings. O build estrito passou; diagramas Mermaid no navegador ainda precisam de rede para acessar o CDN.
+**Texto:** O portal reúne guias, contratos, ADRs e docstrings. O build estrito passou; os quatro diagramas de arquitetura têm SVGs locais para leitura offline.
 **Visual:** Página inicial do portal e comando `make docs`.
 **CTA:** Leia a arquitetura e tente reproduzir o fluxo offline com a fixture.
 **Evidência:** [portal](index.rst) e [evidência F5-04](evidence-f5-04.md).

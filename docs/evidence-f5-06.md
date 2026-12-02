@@ -39,7 +39,7 @@ F5-06 só consolidou evidências e documentos; não mudou lógica da aplicação
 
 ## Limites e extensões
 
-Este laboratório não produz previsão, medição confirmada por estação, avaliação de risco ou alerta oficial. Integração INMET, forecast, Kafka, ML, nuvem e operação distribuída não fazem parte do MVP. A renderização Mermaid no navegador usa CDN; HTML totalmente offline, sessão manual do dashboard com warehouse real, licença própria do código e gate de promoção da API gratuita permanecem descritos em [gap.md](https://github.com/faelk8/lab_clima/blob/main/gap.md).
+Este laboratório não produz previsão, medição confirmada por estação, avaliação de risco ou alerta oficial. Integração INMET, forecast, Kafka, ML, nuvem e operação distribuída não fazem parte do MVP. A [revisão de manutenção](evidence-ati-042.md) registra os SVGs locais, a sessão do dashboard com warehouse sintético e a decisão de manter o código sem licença por enquanto. As pendências atuais estão em [gap.md](https://github.com/faelk8/lab_clima/blob/main/gap.md).
 
 O resumo de fases e a etapa seguinte estão em [plan-f5.md](plan-f5.md); mudanças agrupadas estão no [registro de mudanças](https://github.com/faelk8/lab_clima/blob/main/CHANGELOG-lab-clima.md).
 

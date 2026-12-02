@@ -39,7 +39,7 @@ make coverage
 
 `make test` executa unitários, contratos e integração padrão. `make test-all` também inclui lint, tipos e o E2E offline Docker. Os testes de runtime SDP/Bronze, Silver e replay, além da consulta real à API, são opt-in; confira os skips do relatório. Para repetir a demo sintética sem rede externa, use `make test-e2e` ou siga o [roteiro da demo](docs/demo.md).
 
-O [portal de documentação](docs/index.rst) organiza guias, contratos, ADRs e referência da API. Para gerar HTML localmente, instale o grupo documental isolado com `python -m pip install -r docs/requirements-documentation.txt` e execute `make docs`; o alvo confere links, docstrings e os rascunhos sociais antes do build estrito. O resultado fica em `/tmp/climatewatch-sphinx`.
+O [portal de documentação](docs/index.rst) organiza guias, contratos, ADRs e referência da API. Para gerar HTML localmente, instale o grupo documental isolado com `python -m pip install -r docs/requirements-documentation.txt` e execute `make docs`; o alvo confere links, docstrings e os rascunhos sociais antes do build estrito. O resultado fica em `/tmp/climatewatch-sphinx`. Os diagramas são SVGs locais e abrem sem conexão com a internet.
 
 O [registro de mudanças](CHANGELOG-lab-clima.md) e o [resumo final do plano](docs/plan-f5.md) distinguem o que foi validado localmente dos gates ainda pendentes.
 
@@ -50,7 +50,7 @@ make sdp-dry-run
 make sdp-run
 ```
 
-O `dry-run` valida o grafo; `run` lê os objetos raw existentes e materializa as tabelas persistidas. Nenhum desses comandos baixa dados por conta própria. O catálogo e os warehouses ficam em `data/warehouse/`; preserve-os durante recuperação. Consulte [camadas, schemas e DAG](docs/architecture.md#dag-bronze-silver-e-gold) e os [passos de recuperação](docs/runbook.md#reprocessar-bronze-silver-e-gold).
+Os alvos inicializam o catálogo Hive na primeira execução. O `dry-run` valida o grafo; `run` lê os objetos raw existentes e materializa as tabelas persistidas. Nenhum desses comandos baixa dados por conta própria. O catálogo e os warehouses ficam em `data/warehouse/`; preserve-os durante recuperação. Consulte [camadas, schemas e DAG](docs/architecture.md#dag-bronze-silver-e-gold) e os [passos de recuperação](docs/runbook.md#reprocessar-bronze-silver-e-gold).
 
 ### Coletar dados históricos reais
 

@@ -1,7 +1,7 @@
 """Contratos puros para observações horárias de clima."""
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -86,13 +86,13 @@ def parse_hourly_payload(
             raise ContractError(f"array hourly.{key} desalinhado ou inválido")
         values_by_column[key] = values
     try:
-        ingested = ingested_at or datetime.now(timezone.utc)
+        ingested = ingested_at or datetime.now(UTC)
         records = []
         for index, raw_time in enumerate(times):
             stamp = datetime.fromisoformat(raw_time)
             if stamp.tzinfo is None:
                 stamp = stamp.replace(tzinfo=ZoneInfo(location.timezone_name))
-            stamp = stamp.astimezone(timezone.utc)
+            stamp = stamp.astimezone(UTC)
             values = {target: values_by_column[source][index] for source, target in columns.items()}
             records.append(
                 WeatherRecord(location.location_id, stamp, **values, ingested_at=ingested)
